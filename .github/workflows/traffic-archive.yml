@@ -1,0 +1,42 @@
+---
+# GitHub keeps repo traffic for 14 days only. This job saves it every day to
+# traffic.json on the traffic-data branch, so the history is kept.
+# Setup: add a repo secret TRAFFIC_TOKEN, a fine-grained token for this repo with
+# "Administration: read" (GITHUB_TOKEN cannot read the traffic API).
+name: Archive traffic
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: traffic-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the merge logic
+        run: python3 .github/scripts/traffic-archive.py --self-test
+      - name: Fetch traffic and commit to traffic-data
+        env:
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin traffic-data; then
+            git worktree add -B traffic-data data FETCH_HEAD
+          else
+            git worktree add --orphan -b traffic-data data
+          fi
+          python3 .github/scripts/traffic-archive.py data/traffic.json
+          cd data
+          git add traffic.json
+          git diff --cached --quiet || git commit -q -m "traffic: $(date -u +%F)"
+          git push origin traffic-data
