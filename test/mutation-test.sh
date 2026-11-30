@@ -2974,6 +2974,10 @@ suite_mutation "migrate prints a traceback for a list import_metadata" \
 suite_mutation "ste-check ends a numbered step at a section" \
   scripts/idstack-ste-check "        if tag in STEP_END_TAGS:" "        if tag in STEP_END_TAGS or tag == 'section':" test-ste-check.py
 
+# 81d. The writing check pastes the path into a double-quoted string again (#233).
+shell_mutation "the writing-check block pastes the path into a double-quoted string" \
+  skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi'
+
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
 [ "$fail" -eq 0 ]
