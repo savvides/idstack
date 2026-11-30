@@ -60,8 +60,8 @@ PY
 # on its own line, as `curl -s -w "\n%{http_code}"` does. It takes the token
 # only from a config on stdin (`-K -`): a token in argv shows in `ps`. It logs
 # its argv to $CURL_LOG and the text of each `name@file` field to $CURL_LOG.data
-# (a lookup with -G goes to $CURL_LOG.get). A call with no --max-time is noted
-# in $CURL_LOG.err. A lookup (-G) prints the file $FAKE_LIST, or []. FAKE=500
+# (a lookup with -G goes to $CURL_LOG.get). A call with no --max-time, no -g or no -q
+# first is noted in $CURL_LOG.err. A lookup (-G) prints the file $FAKE_LIST, or []. FAKE=500
 # makes every POST and PUT answer 500, and FAKE=timeout makes them exit 28 with
 # no output, as curl does after --max-time.
 mkdir -p "$WORK/fakebin"
@@ -77,6 +77,10 @@ for a in "$@"; do
   prev=$a
 done
 [ -n "$tm" ] || echo "no --max-time: $*" >> "$CURL_LOG.err"
+# -q must come first, or ~/.curlrc can add a method or -L. -g stops {a,b} and [1-9]
+# in the URL from sending the token to more than one address (#222).
+[ "${1:-}" = -q ] || echo "-q is not first: $*" >> "$CURL_LOG.err"
+case " $* " in *" -g "*) ;; *) echo "no -g: $*" >> "$CURL_LOG.err" ;; esac
 prev=
 for a in "$@"; do
   case "$prev:$a" in --data-urlencode:*@*) if [ -n "$get" ]; then f="$CURL_LOG.get"; else f="$CURL_LOG.data"; fi; cat "${a#*@}" >> "$f"; echo >> "$f" ;; esac
@@ -314,11 +318,31 @@ PY
         "printf '%s' \"\$out\" | grep -q '^CANVAS_URL_NOT_HTTPS' && [ ! -e '$P/canvas-http/.idstack/canvas.env' ]"
     done
   done
+  # A user name in the URL changes the host, and curl sends the token there (#222).
+  for s in course-export course-import; do
+    mkdir -p "$P/canvas-at"
+    out=$(run "$P/canvas-at" "$(block $s "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu@other.example" "<course id>=123")")
+    check "[$sh] $s Canvas settings refuse a URL with a user name" \
+      "printf '%s' \"\$out\" | grep -q '^CANVAS_URL_BAD' && [ ! -e '$P/canvas-at/.idstack/canvas.env' ]"
+  done
   # The user pastes the token between the quotes.
   sed "s/^CANVAS_TOKEN=''/CANVAS_TOKEN='secret-token-123'/" "$P/canvas/.idstack/canvas.env" > "$P/canvas/env.tmp" && mv "$P/canvas/env.tmp" "$P/canvas/.idstack/canvas.env"
   run "$P/canvas" "$(block course-export "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu" "<course id>=456")" >/dev/null
   check "[$sh] rewriting the Canvas settings keeps the token" \
     "grep -qx \"CANVAS_TOKEN='secret-token-123'\" '$P/canvas/.idstack/canvas.env'"
+  # Every course-import Canvas read has a time limit, -q first and -g (#222, #224).
+  for m in 'users/self' 'CANVAS_COURSE_ID" | head -200' 'modules?include' 'assignments?per_page' \
+           'pages?per_page' 'discussion_topics?per_page' 'outcome_groups?per_page'; do
+    rm -f "$CURL_LOG" "$CURL_LOG.err"
+    out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import "$m")")
+    check "[$sh] course-import Canvas read '$m' sends the token with --max-time, -q first and -g" \
+      "[ -s '$CURL_LOG' ] && [ ! -e '$CURL_LOG.err' ] && ! printf '%s' \"\$out\" | grep -q 'no token'"
+  done
+  rm -f "$CURL_LOG" "$CURL_LOG.err"
+  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import 'outcome_groups/$GROUP_ID' "<outcome group id from the response above>=7")")
+  check "[$sh] course-import Canvas outcome read sends the token with --max-time, -q first and -g" \
+    "[ -s '$CURL_LOG' ] && [ ! -e '$CURL_LOG.err' ] && ! printf '%s' \"\$out\" | grep -q 'no token'"
+  rm -f "$CURL_LOG" "$CURL_LOG.err"
 
   # Moodle: the settings file, then the import script reads it in a later shell.
   mkdir -p "$P/moodle/.idstack" && (cd "$P/moodle" && git init -q) && printf 'exports/' > "$P/moodle/.idstack/.gitignore"

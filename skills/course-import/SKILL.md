@@ -946,7 +946,7 @@ IDSTACK_CANVAS_URL
 IFS= read -r _COURSE <<'IDSTACK_COURSE_ID'
 <course id>
 IDSTACK_COURSE_ID
-case "$_URL" in *\'*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
+case "$_URL" in *\'*|*@*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
 case "$_COURSE" in ''|*[!0-9]*) echo "CANVAS_COURSE_ID_BAD: $_COURSE"; exit 1 ;; esac
 _TOKEN_LINE=$(grep '^CANVAS_TOKEN=' .idstack/canvas.env 2>/dev/null || echo "CANVAS_TOKEN=''")
 printf "CANVAS_BASE_URL='%s'\nCANVAS_COURSE_ID='%s'\n%s\n" "$_URL" "$_COURSE" "$_TOKEN_LINE" > .idstack/canvas.env
@@ -961,7 +961,7 @@ the correct value and run the command again.
 
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL must start with `https://`. idstack
   does not send your token on a connection that is not encrypted."
-- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark. Check the
+- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark or `@`. Check the
   address."
 - `CANVAS_COURSE_ID_BAD`: "The course ID must be a number. Check the course URL
   in Canvas."
@@ -983,8 +983,8 @@ revoke the token in Canvas."
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 [ -n "$CANVAS_TOKEN" ] || { echo "CANVAS_TOKEN_EMPTY: add the token to .idstack/canvas.env"; exit 1; }
 case "$CANVAS_TOKEN" in *'"'*|*'\'*) echo "CANVAS_TOKEN_BAD: the token in .idstack/canvas.env has a quotation mark or a backslash"; exit 1 ;; esac
-case "$CANVAS_BASE_URL" in https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
-RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -K - -s -w "\n%{http_code}" \
+case "$CANVAS_BASE_URL" in *@*) echo "CANVAS_URL_BAD: $CANVAS_BASE_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
+RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" \
   "$CANVAS_BASE_URL/api/v1/users/self" 2>&1)
 HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
 BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
@@ -995,6 +995,9 @@ printf '%s\n' "$BODY" | head -5
 Handle errors:
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL in `.idstack/canvas.env` must start
   with `https://`. Give me the correct address." Then run the settings command again.
+- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`.
+  curl sends the token to the host after `@`. Give me the correct address." Then
+  run the settings command again.
 - HTTP 401: "Token rejected. Make sure you copied the full token. In Canvas:
   Account → Settings → Approved Integrations → New Access Token."
 - HTTP 403: "Access denied. Your token does not have the necessary permissions."
@@ -1015,7 +1018,7 @@ Fetch in this order (each is a separate curl call):
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200
 ```
 
@@ -1024,7 +1027,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules?include[]=items&per_page=50"
 ```
 
@@ -1033,7 +1036,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/assignments?per_page=50"
 ```
 
@@ -1042,7 +1045,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/pages?per_page=50"
 ```
 
@@ -1051,7 +1054,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/discussion_topics?per_page=50"
 ```
 
@@ -1060,7 +1063,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups?per_page=50"
 ```
 
@@ -1073,7 +1076,7 @@ IDSTACK_GROUP_ID
 case "$GROUP_ID" in ''|*[!0-9]*) echo "GROUP_ID_BAD: $GROUP_ID"; exit 1 ;; esac
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups/$GROUP_ID/outcomes?per_page=50"
 ```
 

@@ -215,7 +215,7 @@ Every skill template follows this pattern:
 
 Never put model-filled or course-derived text (titles, HTML, file paths, hrefs, names, keywords, log JSON) in a quoted shell string. Read it with a quoted heredoc, `IFS= read -r X <<'MARKER'` (`-d '' ... || true` for multi-line), or have the model Write a file and send it with `--data-urlencode "field@file"`. `test/test-skill-shell-zsh.sh` checks this in bash 3.2 and zsh.
 
-Canvas curl calls take the token on stdin: `printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -K - ...`. Never `-H "...$CANVAS_TOKEN"`: the token then shows in `ps`.
+Canvas curl calls take the token on stdin: `printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 ...`: `-q` first, so `~/.curlrc` cannot add a method or a redirect, and `-g`, so `{a,b}` in a URL is not a list. Never `-H "...$CANVAS_TOKEN"`: the token then shows in `ps`.
 
 The Moodle token never goes through the shell. Only `scripts/idstack-moodle-import` reads `.idstack/moodle.env`, and it sends the token as `wstoken` in the POST body. A skill block that sources, prints or names the token fails smoke-test.
 

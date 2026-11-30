@@ -2658,7 +2658,7 @@ shell_mutation "the Canvas module block accepts text as the position" \
 
 # 68f. A Canvas push call has no time limit again (#180).
 shell_mutation "a Canvas push call has no --max-time again" \
-  skills/course-export/SKILL.md.tmpl 'curl -K - -s --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -w "\n%{http_code}" "$@"'
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -q -K - -s -g -w "\n%{http_code}" "$@"'
 
 # 68g. A Canvas push call goes on after an HTTP error again (#180).
 shell_mutation "a Canvas push call goes on after a non-2xx code" \
@@ -2977,6 +2977,18 @@ suite_mutation "ste-check ends a numbered step at a section" \
 # 81d. The writing check pastes the path into a double-quoted string again (#233).
 shell_mutation "the writing-check block pastes the path into a double-quoted string" \
   skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi'
+
+# 81e. The Canvas settings take a URL with a user name again (#222).
+shell_mutation "the course-import Canvas settings take a URL with a user name" \
+  skills/course-import/SKILL.md.tmpl 'case "$_URL" in *\'"'"'*|*@*)' 'case "$_URL" in *\'"'"'*)'
+# 81f. A course-import Canvas read has no time limit again (#224).
+shell_mutation "a course-import Canvas read has no --max-time" \
+  skills/course-import/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 \
+  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' 'curl -q -K - -s -g \
+  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200'
+# 81g. A Canvas read lets ~/.curlrc in again: -q is not first (#222).
+shell_mutation "a course-export Canvas call does not start with -q" \
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"'
 
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
