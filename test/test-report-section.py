@@ -116,8 +116,9 @@ class ReportSectionTest(unittest.TestCase):
     def test_init_uses_untitled_course_when_project_name_is_not_text(self):
         # A number is valid JSON. init used to raise AttributeError and exit 1.
         self.write('.idstack/project.json', '{"project_name": 101}')
+        # A fixed run id: a random one such as 101abc contains 101 (#236).
         result = self.run_helper('init', REPORT, '--skill', 'needs-analysis',
-                                 '--title', 'Needs Analysis Report')
+                                 '--title', 'Needs Analysis Report', '--run-id', 'fixed')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('Traceback', result.stderr)
         self.assertIn('Untitled course', self.read(REPORT))
