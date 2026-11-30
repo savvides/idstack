@@ -218,6 +218,16 @@ if [ "$(id -u)" -ne 0 ]; then
   posix_check "migrate in a read-only folder exits 1 with a clear message and keeps the manifest" \
     "[ $RO_EC -eq 1 ] && printf '%s' \"\$RO_ERR\" | grep -q 'The manifest did not change' && ! printf '%s' \"\$RO_ERR\" | grep -q Traceback && cmp -s '$ROMIG/project.json' '$ROMIG/before.json'"
 fi
+# A section that is not an object once gave a python traceback (#227).
+mkdir -p "$WORK/badshape"
+echo '{"version": "1.3", "project_name": "b", "import_metadata": ["bad"]}' > "$WORK/badshape/project.json"
+cp "$WORK/badshape/project.json" "$WORK/badshape/before.json"
+set +e
+BAD_OUT=$( "$MIGRATE" "$WORK/badshape/project.json" 2>"$WORK/badshape/err" )
+BAD_EC=$?
+set -e
+check "migrate exits 1 with a clear message when import_metadata is not an object" \
+  "[ $BAD_EC -eq 1 ] && [ -z \"\$BAD_OUT\" ] && grep -q 'The manifest did not change' '$WORK/badshape/err' && ! grep -q Traceback '$WORK/badshape/err' && cmp -s '$WORK/badshape/project.json' '$WORK/badshape/before.json'"
 
 echo ""
 

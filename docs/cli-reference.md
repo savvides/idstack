@@ -258,7 +258,7 @@ The write is atomic: a tempfile in the folder of the real file, then a rename. A
 | Exit | Meaning |
 |------|---------|
 | 0 | Done, nothing to do, or `--help` |
-| 1 | The script cannot write the manifest. stdout is empty and the manifest does not change. |
+| 1 | The script cannot write the manifest, or a section has a shape that a migration step cannot read (for example a list where the step expects an object). stdout is empty and the manifest does not change. |
 | 2 | An unknown flag. stderr gets `idstack-migrate: unknown flag: <flag>`. |
 | 3 | python3 is missing |
 | 9 | `--init` in the home folder, or the manifest's real path is the home profile `~/.idstack/`. Nothing is made. |
