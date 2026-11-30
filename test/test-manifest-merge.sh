@@ -571,6 +571,33 @@ if [ -z "${ON_WINDOWS:-}" ]; then
     "[ $LINK_EC -eq 9 ] && printf '%s' \"\$LINK_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homeprof/.idstack/project.json' ] && [ ! -e '$WORK/homeprof/.idstack/.manifest.lock' ]"
   check "migrate --init through a symlinked .idstack into the home profile exits 9 and writes nothing" \
     "[ $LINK_MIG_EC -eq 9 ] && printf '%s' \"\$LINK_MIG_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homeprof/.idstack/project.json' ]"
+  # A manifest file linked into the home profile is also the home profile (#235).
+  mkdir -p "$WORK/homefile/.idstack" "$WORK/coursefile/.idstack"
+  echo '{"version": "1.4"}' > "$WORK/homefile/.idstack/project.json"
+  ln -s "$WORK/homefile/.idstack/project.json" "$WORK/coursefile/.idstack/project.json"
+  echo '{}' > "$WORK/coursefile/p.json"
+  set +e
+  FILE_ERR=$(cd "$WORK/coursefile" && HOME="$WORK/homefile" "$MERGE" --create --section context --payload p.json 2>&1 >/dev/null)
+  FILE_EC=$?
+  set -e
+  check "merge through a manifest file linked into the home profile exits 9 and writes nothing" \
+    "[ $FILE_EC -eq 9 ] && printf '%s' \"\$FILE_ERR\" | grep -q 'home folder' && [ \"\$(cat '$WORK/homefile/.idstack/project.json')\" = '{\"version\": \"1.4\"}' ]"
+  # On a case-insensitive disk (macOS), a link to ~/.IDSTACK is ~/.idstack (#235).
+  mkdir -p "$WORK/homecase/.idstack" "$WORK/coursecase"
+  if [ -d "$WORK/homecase/.IDSTACK" ]; then
+    ln -s "$WORK/homecase/.IDSTACK" "$WORK/coursecase/.idstack"
+    echo '{}' > "$WORK/coursecase/p.json"
+    set +e
+    CASE_ERR=$(cd "$WORK/coursecase" && HOME="$WORK/homecase" "$MERGE" --create --section context --payload p.json 2>&1 >/dev/null)
+    CASE_EC=$?
+    CASE_MIG_ERR=$(cd "$WORK/coursecase" && HOME="$WORK/homecase" "$REPO_ROOT/scripts/idstack-migrate" --init 2>&1 >/dev/null)
+    CASE_MIG_EC=$?
+    set -e
+    check "merge through a .idstack linked to ~/.IDSTACK exits 9 and writes nothing" \
+      "[ $CASE_EC -eq 9 ] && printf '%s' \"\$CASE_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homecase/.idstack/project.json' ]"
+    check "migrate --init through a .idstack linked to ~/.IDSTACK exits 9 and writes nothing" \
+      "[ $CASE_MIG_EC -eq 9 ] && printf '%s' \"\$CASE_MIG_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homecase/.idstack/project.json' ]"
+  fi
 fi
 
 # The lock has to sit on the real file. A merge through the symlink and a

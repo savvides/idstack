@@ -67,8 +67,14 @@ if [ ! -f "$MANIFEST" ] && [ "$INIT" = "1" ]; then
 import os, sys
 folder = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1])))
 real_dir = os.path.dirname(os.path.realpath(sys.argv[1]))
-profile = os.path.realpath(os.path.join(os.environ['HOME'], '.idstack')) if os.environ.get('HOME') else ''
-sys.exit(0 if os.environ.get('HOME') and (os.path.realpath(folder) == os.path.realpath(os.environ['HOME']) or os.path.realpath(real_dir) == profile) else 1)
+home = os.environ.get('HOME')
+def same(a, b):
+    # samefile, not a name compare: on a case-insensitive disk ~/.IDSTACK is ~/.idstack (#235).
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.realpath(a) == os.path.realpath(b)
+sys.exit(0 if home and (same(folder, home) or same(real_dir, os.path.join(home, '.idstack'))) else 1)
 " "$MANIFEST"; then
     echo "idstack-migrate: idstack does not make a course manifest in your home folder. Go to a course folder, then run the skill again." >&2
     exit 9

@@ -2623,7 +2623,7 @@ suite_mutation "merge writes in the home folder" \
   scripts/idstack-manifest-merge 'if manifest_in_home(args.manifest):' 'if False:' test-manifest-merge.sh
 # 70f. migrate --init makes a manifest in the home folder again.
 suite_mutation "migrate --init makes a manifest in the home folder" \
-  scripts/idstack-migrate "sys.exit(0 if os.environ.get('HOME')" "sys.exit(1 if os.environ.get('HOME')" test-manifest-merge.sh
+  scripts/idstack-migrate "sys.exit(0 if home and" "sys.exit(1 if home and" test-manifest-merge.sh
 # 70g. The merge takes no lock again.
 suite_mutation "merge takes no lock" \
   scripts/idstack-manifest-merge 'lock_exclusive(lock)  # held until the process exits' 'pass' test-manifest-merge.sh
@@ -2950,6 +2950,19 @@ suite_mutation "idstack-canvas-diff imports urllib.request" \
 " "import urllib.parse
 import urllib.request
 " test-canvas-diff.py
+
+# 81a. The home-profile rule compares real paths by name again: a .idstack linked
+# to ~/.IDSTACK gets past it (#235). Only a case-insensitive disk (macOS) shows it.
+_CI_DISK=$(mktemp -d) && mkdir "$_CI_DISK/a"
+if [ -d "$_CI_DISK/A" ]; then
+  suite_mutation "merge compares the home profile by name" \
+    scripts/idstack-manifest-merge "        return os.path.samefile(a, b)" "        return os.path.realpath(a) == os.path.realpath(b)" test-manifest-merge.sh
+  suite_mutation "migrate --init compares the home profile by name" \
+    scripts/idstack-migrate "        return os.path.samefile(a, b)" "        return os.path.realpath(a) == os.path.realpath(b)" test-manifest-merge.sh
+else
+  skip_case "merge and migrate --init compare the home profile by name" "the disk is case-sensitive"
+fi
+rm -rf "$_CI_DISK"
 
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
