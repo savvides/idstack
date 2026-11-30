@@ -483,7 +483,7 @@ scripts/idstack-ste-check [--format auto|html|markdown|text] [--word-list <path>
 
 | Rule | Problem |
 |------|---------|
-| `sentence-length` | More than 20 words in a numbered step, or more than 25 words in other text. Headings and table headers are not examined. |
+| `sentence-length` | More than 20 words in a numbered step, or more than 25 words in other text. Headings and table headers are not examined. In HTML, text in an `ol` is a step, also inside a `div` or a `section`. A bullet or a table cell in the list is other text. |
 | `paragraph-length` | More than 6 sentences in a paragraph |
 | `semicolon` | A semicolon in text |
 | `contraction` | A contraction, for example "don't" |

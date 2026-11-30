@@ -11,8 +11,8 @@ templates/preamble.md.
 Rules that this script examines:
   sentence-length    more than 20 words in a numbered step, more than 25 words in other text
                      (headings, table headers and other labels are not examined).
-                     A bullet inside a numbered list is other text. A step inside
-                     a div is a numbered step. An escaped pipe (\\|) stays in the
+                     A bullet or a table cell inside a numbered list is other text.
+                     A step inside a div, a section or another block is a numbered step. An escaped pipe (\\|) stays in the
                      cell. A pipe inside code is a column, as in GitHub Markdown.
   paragraph-length   more than 6 sentences in a paragraph
   semicolon          a semicolon in text
@@ -264,6 +264,7 @@ BLOCK_TAGS = {'address', 'article', 'aside', 'body', 'button', 'caption', 'dd', 
               'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'title', 'tr', 'ul'}
 LABEL_TAGS = {'button', 'caption', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'label',
               'legend', 'option', 'summary', 'th', 'title'}
+STEP_END_TAGS = {'caption', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'} | LABEL_TAGS
 SKIP_TAGS = {'blockquote', 'pre', 'script', 'style', 'svg', 'template', 'textarea'}
 ONE_WORD_TAGS = {'cite', 'code', 'kbd', 'q', 'samp', 'var'}
 VOID_TAGS = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
@@ -292,7 +293,7 @@ class UnitParser(HTMLParser):
                     break
             if block in LABEL_TAGS:
                 kind = 'label'
-            elif nearest_list(self.stack) == 'ol' and block in ('li', 'p', 'div'):
+            elif nearest_list(self.stack) == 'ol':
                 kind = 'procedural'
             else:
                 kind = 'descriptive'
@@ -370,15 +371,15 @@ class UnitParser(HTMLParser):
 def nearest_list(stack):
     """Return the ol or ul that contains this text.
 
-    A div, p, li or inline element does not end a numbered step. A table
-    cell or any other block element does, so a bullet inside a step stays a bullet.
+    Only a table or a label ends a numbered step (#229). Any other element,
+    such as a div or a section, does not. A ul ends it, so a bullet inside a
+    step stays a bullet.
     """
     for tag in reversed(stack):
         if tag in ('ol', 'ul'):
             return tag
-        if tag in ('li', 'p', 'div') or tag not in BLOCK_TAGS:
-            continue
-        return None
+        if tag in STEP_END_TAGS:
+            return None
     return None
 
 

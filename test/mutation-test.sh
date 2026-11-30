@@ -2970,6 +2970,10 @@ suite_mutation "migrate prints a traceback for a list import_metadata" \
     print(f'idstack-migrate: cannot migrate the manifest" "except ZeroDivisionError as exc:
     print(f'idstack-migrate: cannot migrate the manifest" test-manifest-merge.sh
 
+# 81c. A section or other block wrapper ends a numbered step again (#229).
+suite_mutation "ste-check ends a numbered step at a section" \
+  scripts/idstack-ste-check "        if tag in STEP_END_TAGS:" "        if tag in STEP_END_TAGS or tag == 'section':" test-ste-check.py
+
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
 [ "$fail" -eq 0 ]
