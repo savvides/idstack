@@ -395,6 +395,29 @@ mkdir -p "$WORK/lock/.idstack"
 check "two concurrent merges lose no update" \
   "python3 -c 'import json; d=json.load(open(\"$WORK/lock/.idstack/project.json\")); assert d[\"quality_review\"][\"n\"]==40 and d[\"red_team_audit\"][\"n\"]==40, d'"
 
+# Windows refuses os.replace while another process (a virus scanner) has the manifest open.
+check "the write tries again when the replace is refused for a moment" \
+  "python3 - '$MERGE' <<'PY'
+import importlib.machinery, importlib.util, os, sys, tempfile
+loader = importlib.machinery.SourceFileLoader('merge', sys.argv[1])
+merge = importlib.util.module_from_spec(importlib.util.spec_from_loader('merge', loader))
+loader.exec_module(merge)
+d = tempfile.mkdtemp()
+src, dst = os.path.join(d, 'new'), os.path.join(d, 'project.json')
+open(src, 'w').write('new')
+open(dst, 'w').write('old')
+real, calls = os.replace, []
+def refuse_twice(a, b):
+    calls.append(a)
+    if len(calls) < 3:
+        raise PermissionError(13, 'Access is denied')
+    real(a, b)
+merge.os.replace = refuse_twice
+merge.time.sleep = lambda s: None
+merge.replace_file(src, dst)
+assert open(dst).read() == 'new' and len(calls) == 3, calls
+PY"
+
 # The lock, without timing (#203): hold .manifest.lock, start a merge, and make
 # sure that it waits. Test 29 alone passes with no lock when the writes do not overlap.
 mkdir -p "$WORK/held/.idstack"
