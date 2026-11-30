@@ -264,6 +264,20 @@ class SteCheckTest(unittest.TestCase):
         self.assert_clean(self.check_file('a.html', step % words20))
         self.assert_problem(self.check_file('b.html', step % ('more ' + words20)), 'sentence-length')
 
+    def test_a_numbered_step_inside_any_block_wrapper_uses_the_step_limit(self):
+        # Only a table cell or a label ends a step (#229).
+        words20 = ' '.join(['word'] * 19) + ' end.'
+        for tag in ('section', 'article', 'aside', 'main', 'figure', 'details', 'dd'):
+            step = '<ol><li><%s>%%s</%s></li></ol>' % (tag, tag)
+            self.assert_clean(self.check_file('a-%s.html' % tag, step % words20))
+            self.assert_problem(self.check_file('b-%s.html' % tag, step % ('more ' + words20)), 'sentence-length')
+
+    def test_a_table_cell_inside_a_numbered_step_uses_the_description_limit(self):
+        words25 = ' '.join(['word'] * 24) + ' end.'
+        cell = '<ol><li>Open the table.<table><tr><td>%s</td></tr></table></li></ol>'
+        self.assert_clean(self.check_file('a.html', cell % words25))
+        self.assert_problem(self.check_file('b.html', cell % ('more ' + words25)), 'sentence-length')
+
     def test_an_inline_element_does_not_end_a_numbered_step(self):
         words20 = ' '.join(['word'] * 19) + ' end.'
         step = '<ol><li><span>%s<br>Next.</span></li></ol>'

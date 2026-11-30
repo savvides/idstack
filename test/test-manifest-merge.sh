@@ -218,6 +218,16 @@ if [ "$(id -u)" -ne 0 ]; then
   posix_check "migrate in a read-only folder exits 1 with a clear message and keeps the manifest" \
     "[ $RO_EC -eq 1 ] && printf '%s' \"\$RO_ERR\" | grep -q 'The manifest did not change' && ! printf '%s' \"\$RO_ERR\" | grep -q Traceback && cmp -s '$ROMIG/project.json' '$ROMIG/before.json'"
 fi
+# A section that is not an object once gave a python traceback (#227).
+mkdir -p "$WORK/badshape"
+echo '{"version": "1.3", "project_name": "b", "import_metadata": ["bad"]}' > "$WORK/badshape/project.json"
+cp "$WORK/badshape/project.json" "$WORK/badshape/before.json"
+set +e
+BAD_OUT=$( "$MIGRATE" "$WORK/badshape/project.json" 2>"$WORK/badshape/err" )
+BAD_EC=$?
+set -e
+check "migrate exits 1 with a clear message when import_metadata is not an object" \
+  "[ $BAD_EC -eq 1 ] && [ -z \"\$BAD_OUT\" ] && grep -q 'The manifest did not change' '$WORK/badshape/err' && ! grep -q Traceback '$WORK/badshape/err' && cmp -s '$WORK/badshape/project.json' '$WORK/badshape/before.json'"
 
 echo ""
 
@@ -384,6 +394,29 @@ mkdir -p "$WORK/lock/.idstack"
 )
 check "two concurrent merges lose no update" \
   "python3 -c 'import json; d=json.load(open(\"$WORK/lock/.idstack/project.json\")); assert d[\"quality_review\"][\"n\"]==40 and d[\"red_team_audit\"][\"n\"]==40, d'"
+
+# Windows refuses os.replace while another process (a virus scanner) has the manifest open.
+check "the write tries again when the replace is refused for a moment" \
+  "python3 - '$MERGE' <<'PY'
+import importlib.machinery, importlib.util, os, sys, tempfile
+loader = importlib.machinery.SourceFileLoader('merge', sys.argv[1])
+merge = importlib.util.module_from_spec(importlib.util.spec_from_loader('merge', loader))
+loader.exec_module(merge)
+d = tempfile.mkdtemp()
+src, dst = os.path.join(d, 'new'), os.path.join(d, 'project.json')
+open(src, 'w').write('new')
+open(dst, 'w').write('old')
+real, calls = os.replace, []
+def refuse_twice(a, b):
+    calls.append(a)
+    if len(calls) < 3:
+        raise PermissionError(13, 'Access is denied')
+    real(a, b)
+merge.os.replace = refuse_twice
+merge.time.sleep = lambda s: None
+merge.replace_file(src, dst)
+assert open(dst).read() == 'new' and len(calls) == 3, calls
+PY"
 
 # The lock, without timing (#203): hold .manifest.lock, start a merge, and make
 # sure that it waits. Test 29 alone passes with no lock when the writes do not overlap.
@@ -571,6 +604,33 @@ if [ -z "${ON_WINDOWS:-}" ]; then
     "[ $LINK_EC -eq 9 ] && printf '%s' \"\$LINK_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homeprof/.idstack/project.json' ] && [ ! -e '$WORK/homeprof/.idstack/.manifest.lock' ]"
   check "migrate --init through a symlinked .idstack into the home profile exits 9 and writes nothing" \
     "[ $LINK_MIG_EC -eq 9 ] && printf '%s' \"\$LINK_MIG_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homeprof/.idstack/project.json' ]"
+  # A manifest file linked into the home profile is also the home profile (#235).
+  mkdir -p "$WORK/homefile/.idstack" "$WORK/coursefile/.idstack"
+  echo '{"version": "1.4"}' > "$WORK/homefile/.idstack/project.json"
+  ln -s "$WORK/homefile/.idstack/project.json" "$WORK/coursefile/.idstack/project.json"
+  echo '{}' > "$WORK/coursefile/p.json"
+  set +e
+  FILE_ERR=$(cd "$WORK/coursefile" && HOME="$WORK/homefile" "$MERGE" --create --section context --payload p.json 2>&1 >/dev/null)
+  FILE_EC=$?
+  set -e
+  check "merge through a manifest file linked into the home profile exits 9 and writes nothing" \
+    "[ $FILE_EC -eq 9 ] && printf '%s' \"\$FILE_ERR\" | grep -q 'home folder' && [ \"\$(cat '$WORK/homefile/.idstack/project.json')\" = '{\"version\": \"1.4\"}' ]"
+  # On a case-insensitive disk (macOS), a link to ~/.IDSTACK is ~/.idstack (#235).
+  mkdir -p "$WORK/homecase/.idstack" "$WORK/coursecase"
+  if [ -d "$WORK/homecase/.IDSTACK" ]; then
+    ln -s "$WORK/homecase/.IDSTACK" "$WORK/coursecase/.idstack"
+    echo '{}' > "$WORK/coursecase/p.json"
+    set +e
+    CASE_ERR=$(cd "$WORK/coursecase" && HOME="$WORK/homecase" "$MERGE" --create --section context --payload p.json 2>&1 >/dev/null)
+    CASE_EC=$?
+    CASE_MIG_ERR=$(cd "$WORK/coursecase" && HOME="$WORK/homecase" "$REPO_ROOT/scripts/idstack-migrate" --init 2>&1 >/dev/null)
+    CASE_MIG_EC=$?
+    set -e
+    check "merge through a .idstack linked to ~/.IDSTACK exits 9 and writes nothing" \
+      "[ $CASE_EC -eq 9 ] && printf '%s' \"\$CASE_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homecase/.idstack/project.json' ]"
+    check "migrate --init through a .idstack linked to ~/.IDSTACK exits 9 and writes nothing" \
+      "[ $CASE_MIG_EC -eq 9 ] && printf '%s' \"\$CASE_MIG_ERR\" | grep -q 'home folder' && [ ! -f '$WORK/homecase/.idstack/project.json' ]"
+  fi
 fi
 
 # The lock has to sit on the real file. A merge through the symlink and a

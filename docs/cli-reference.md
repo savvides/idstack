@@ -258,7 +258,7 @@ The write is atomic: a tempfile in the folder of the real file, then a rename. A
 | Exit | Meaning |
 |------|---------|
 | 0 | Done, nothing to do, or `--help` |
-| 1 | The script cannot write the manifest. stdout is empty and the manifest does not change. |
+| 1 | The script cannot write the manifest, or a section has a shape that a migration step cannot read (for example a list where the step expects an object). stdout is empty and the manifest does not change. |
 | 2 | An unknown flag. stderr gets `idstack-migrate: unknown flag: <flag>`. |
 | 3 | python3 is missing |
 | 9 | `--init` in the home folder, or the manifest's real path is the home profile `~/.idstack/`. Nothing is made. |
@@ -483,7 +483,7 @@ scripts/idstack-ste-check [--format auto|html|markdown|text] [--word-list <path>
 
 | Rule | Problem |
 |------|---------|
-| `sentence-length` | More than 20 words in a numbered step, or more than 25 words in other text. Headings and table headers are not examined. |
+| `sentence-length` | More than 20 words in a numbered step, or more than 25 words in other text. Headings and table headers are not examined. In HTML, text in an `ol` is a step, also inside a `div` or a `section`. A bullet or a table cell in the list is other text. |
 | `paragraph-length` | More than 6 sentences in a paragraph |
 | `semicolon` | A semicolon in text |
 | `contraction` | A contraction, for example "don't" |

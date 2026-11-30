@@ -2623,7 +2623,7 @@ suite_mutation "merge writes in the home folder" \
   scripts/idstack-manifest-merge 'if manifest_in_home(args.manifest):' 'if False:' test-manifest-merge.sh
 # 70f. migrate --init makes a manifest in the home folder again.
 suite_mutation "migrate --init makes a manifest in the home folder" \
-  scripts/idstack-migrate "sys.exit(0 if os.environ.get('HOME')" "sys.exit(1 if os.environ.get('HOME')" test-manifest-merge.sh
+  scripts/idstack-migrate "sys.exit(0 if home and" "sys.exit(1 if home and" test-manifest-merge.sh
 # 70g. The merge takes no lock again.
 suite_mutation "merge takes no lock" \
   scripts/idstack-manifest-merge 'lock_exclusive(lock)  # held until the process exits' 'pass' test-manifest-merge.sh
@@ -2658,7 +2658,7 @@ shell_mutation "the Canvas module block accepts text as the position" \
 
 # 68f. A Canvas push call has no time limit again (#180).
 shell_mutation "a Canvas push call has no --max-time again" \
-  skills/course-export/SKILL.md.tmpl 'curl -K - -s --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -w "\n%{http_code}" "$@"'
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -q -K - -s -g -w "\n%{http_code}" "$@"'
 
 # 68g. A Canvas push call goes on after an HTTP error again (#180).
 shell_mutation "a Canvas push call goes on after a non-2xx code" \
@@ -2950,6 +2950,45 @@ suite_mutation "idstack-canvas-diff imports urllib.request" \
 " "import urllib.parse
 import urllib.request
 " test-canvas-diff.py
+
+# 81a. The home-profile rule compares real paths by name again: a .idstack linked
+# to ~/.IDSTACK gets past it (#235). Only a case-insensitive disk (macOS) shows it.
+_CI_DISK=$(mktemp -d) && mkdir "$_CI_DISK/a"
+if [ -d "$_CI_DISK/A" ]; then
+  suite_mutation "merge compares the home profile by name" \
+    scripts/idstack-manifest-merge "        return os.path.samefile(a, b)" "        return os.path.realpath(a) == os.path.realpath(b)" test-manifest-merge.sh
+  suite_mutation "migrate --init compares the home profile by name" \
+    scripts/idstack-migrate "        return os.path.samefile(a, b)" "        return os.path.realpath(a) == os.path.realpath(b)" test-manifest-merge.sh
+else
+  skip_case "merge and migrate --init compare the home profile by name" "the disk is case-sensitive"
+fi
+rm -rf "$_CI_DISK"
+
+# 81b. A section that is not an object gives a python traceback again (#227).
+suite_mutation "migrate prints a traceback for a list import_metadata" \
+  scripts/idstack-migrate "except Exception as exc:
+    print(f'idstack-migrate: cannot migrate the manifest" "except ZeroDivisionError as exc:
+    print(f'idstack-migrate: cannot migrate the manifest" test-manifest-merge.sh
+
+# 81c. A section or other block wrapper ends a numbered step again (#229).
+suite_mutation "ste-check ends a numbered step at a section" \
+  scripts/idstack-ste-check "        if tag in STEP_END_TAGS:" "        if tag in STEP_END_TAGS or tag == 'section':" test-ste-check.py
+
+# 81d. The writing check pastes the path into a double-quoted string again (#233).
+shell_mutation "the writing-check block pastes the path into a double-quoted string" \
+  skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi'
+
+# 81e. The Canvas settings take a URL with a user name again (#222).
+shell_mutation "the course-import Canvas settings take a URL with a user name" \
+  skills/course-import/SKILL.md.tmpl 'case "$_URL" in *\'"'"'*|*@*)' 'case "$_URL" in *\'"'"'*)'
+# 81f. A course-import Canvas read has no time limit again (#224).
+shell_mutation "a course-import Canvas read has no --max-time" \
+  skills/course-import/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 \
+  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' 'curl -q -K - -s -g \
+  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200'
+# 81g. A Canvas read lets ~/.curlrc in again: -q is not first (#222).
+shell_mutation "a course-export Canvas call does not start with -q" \
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"'
 
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"

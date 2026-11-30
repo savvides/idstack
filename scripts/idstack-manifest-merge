@@ -68,6 +68,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 
 # Windows: a native python3 reads and writes a pipe in the ANSI code page, which breaks non-ASCII text (#136).
@@ -201,10 +202,27 @@ def manifest_in_home(manifest_path):
     if not home:
         return False
     folder = os.path.dirname(os.path.dirname(os.path.abspath(manifest_path)))
-    if os.path.realpath(folder) == os.path.realpath(os.environ["HOME"]):
-        return True
     real_dir = os.path.dirname(os.path.realpath(manifest_path))
-    return os.path.realpath(real_dir) == os.path.realpath(os.path.join(home, ".idstack"))
+    return same_path(folder, home) or same_path(real_dir, os.path.join(home, ".idstack"))
+
+
+def replace_file(src, dst):
+    # Windows refuses to replace a file that another process (a virus scanner) has open for a moment.
+    for _ in range(20):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(0.1)
+    os.replace(src, dst)
+
+
+def same_path(a, b):
+    # samefile, not a name compare: on a case-insensitive disk ~/.IDSTACK is ~/.idstack (#235).
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.realpath(a) == os.path.realpath(b)
 
 
 def load_payload(payload_arg):
@@ -283,7 +301,7 @@ def write_atomic(manifest_path, data):
             handle.write("\n")
         # mkstemp makes the file 0600. Keep the mode of the manifest.
         shutil.copymode(real, tmp_path)
-        os.replace(tmp_path, real)
+        replace_file(tmp_path, real)
     except Exception as exc:
         if tmp_path:
             try:

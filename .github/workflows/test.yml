@@ -43,7 +43,13 @@ jobs:
       # test/test-skill-shell-zsh.sh (run by smoke-test) needs zsh on Linux too.
       - name: Install zsh
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh && exit 0
+          # The apt index once listed only packages.microsoft.com (#234). Add the
+          # Ubuntu archive for this runner's release, then try once more.
+          . /etc/os-release
+          echo "deb http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/idstack-ubuntu.list
+          sudo apt-get update -q && sudo apt-get install -y -q zsh
       # smoke-test runs the other unit and behavioral suites itself (manifest-merge,
       # plugin-status, doctor, status, preamble-python, setup, extension,
       # skill-shell-zsh, ste-check, report-section, citation-tiers,
@@ -167,6 +173,12 @@ jobs:
       # test/test-skill-shell-zsh.sh (run by smoke-test) needs zsh on Linux too.
       - name: Install zsh
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh && exit 0
+          # The apt index once listed only packages.microsoft.com (#234). Add the
+          # Ubuntu archive for this runner's release, then try once more.
+          . /etc/os-release
+          echo "deb http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/idstack-ubuntu.list
+          sudo apt-get update -q && sudo apt-get install -y -q zsh
       - name: Mutation test
         run: ./test/mutation-test.sh

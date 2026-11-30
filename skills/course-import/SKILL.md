@@ -417,7 +417,10 @@ _idstack_skill="${CLAUDE_SKILL_DIR}"
 for _p in "${CLAUDE_PLUGIN_ROOT}" "$_idstack_skill" "${IDSTACK_HOME:-}" "$_idstack_cache"; do
   if [ -n "$_p" ] && [ -d "$_p" ]; then _IDSTACK="${_p%/}"; break; fi
 done
-if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" append "<path>" .idstack/.report-section.<skill>.md; fi
+IFS= read -r _RS_PATH <<'IDSTACK_REPORT_PATH'
+<path>
+IDSTACK_REPORT_PATH
+if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" append "$_RS_PATH" .idstack/.report-section.<skill>.md; fi
 ```
 
 5. Tell the user about the section in a maximum of three short lines:
@@ -456,7 +459,10 @@ _idstack_skill="${CLAUDE_SKILL_DIR}"
 for _p in "${CLAUDE_PLUGIN_ROOT}" "$_idstack_skill" "${IDSTACK_HOME:-}" "$_idstack_cache"; do
   if [ -n "$_p" ] && [ -d "$_p" ]; then _IDSTACK="${_p%/}"; break; fi
 done
-if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" approve "<path>" --draft .idstack/.report-section.<skill>.md; fi
+IFS= read -r _RS_PATH <<'IDSTACK_REPORT_PATH'
+<path>
+IDSTACK_REPORT_PATH
+if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" approve "$_RS_PATH" --draft .idstack/.report-section.<skill>.md; fi
 ```
 
 9. Go to the next step only if the output starts with `SECTION_APPROVED`.
@@ -497,13 +503,16 @@ _idstack_skill="${CLAUDE_SKILL_DIR}"
 for _p in "${CLAUDE_PLUGIN_ROOT}" "$_idstack_skill" "${IDSTACK_HOME:-}" "$_idstack_cache"; do
   if [ -n "$_p" ] && [ -d "$_p" ]; then _IDSTACK="${_p%/}"; break; fi
 done
-if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" finish "<path>"; fi
+IFS= read -r _RS_PATH <<'IDSTACK_REPORT_PATH'
+<path>
+IDSTACK_REPORT_PATH
+if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTION_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "REPORT_SECTION_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-report-section" finish "$_RS_PATH"; fi
 ```
 
 - If the skill stops after the report starts, for any reason, end the report
   first. Do the last Step Review. In the Summary, tell why the skill stopped. Do
   not write a Top recommendations section. Then run the finish command with
-  `--stopped` after `finish "<path>"`. Do not do a Step Review for a score section
+  `--stopped` after `finish "$_RS_PATH"`. Do not do a Step Review for a score section
   that has no data: `--stopped` writes a note in it. This includes an error, a
   missing file, and a user who stops the skill.
 - If the finish command shows a section with no text, do the Step Review for that
@@ -937,7 +946,7 @@ IDSTACK_CANVAS_URL
 IFS= read -r _COURSE <<'IDSTACK_COURSE_ID'
 <course id>
 IDSTACK_COURSE_ID
-case "$_URL" in *\'*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
+case "$_URL" in *\'*|*@*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
 case "$_COURSE" in ''|*[!0-9]*) echo "CANVAS_COURSE_ID_BAD: $_COURSE"; exit 1 ;; esac
 _TOKEN_LINE=$(grep '^CANVAS_TOKEN=' .idstack/canvas.env 2>/dev/null || echo "CANVAS_TOKEN=''")
 printf "CANVAS_BASE_URL='%s'\nCANVAS_COURSE_ID='%s'\n%s\n" "$_URL" "$_COURSE" "$_TOKEN_LINE" > .idstack/canvas.env
@@ -952,7 +961,7 @@ the correct value and run the command again.
 
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL must start with `https://`. idstack
   does not send your token on a connection that is not encrypted."
-- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark. Check the
+- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark or `@`. Check the
   address."
 - `CANVAS_COURSE_ID_BAD`: "The course ID must be a number. Check the course URL
   in Canvas."
@@ -974,8 +983,8 @@ revoke the token in Canvas."
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 [ -n "$CANVAS_TOKEN" ] || { echo "CANVAS_TOKEN_EMPTY: add the token to .idstack/canvas.env"; exit 1; }
 case "$CANVAS_TOKEN" in *'"'*|*'\'*) echo "CANVAS_TOKEN_BAD: the token in .idstack/canvas.env has a quotation mark or a backslash"; exit 1 ;; esac
-case "$CANVAS_BASE_URL" in https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
-RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -K - -s -w "\n%{http_code}" \
+case "$CANVAS_BASE_URL" in *@*) echo "CANVAS_URL_BAD: $CANVAS_BASE_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
+RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" \
   "$CANVAS_BASE_URL/api/v1/users/self" 2>&1)
 HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
 BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
@@ -986,6 +995,9 @@ printf '%s\n' "$BODY" | head -5
 Handle errors:
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL in `.idstack/canvas.env` must start
   with `https://`. Give me the correct address." Then run the settings command again.
+- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`.
+  curl sends the token to the host after `@`. Give me the correct address." Then
+  run the settings command again.
 - HTTP 401: "Token rejected. Make sure you copied the full token. In Canvas:
   Account → Settings → Approved Integrations → New Access Token."
 - HTTP 403: "Access denied. Your token does not have the necessary permissions."
@@ -1006,7 +1018,7 @@ Fetch in this order (each is a separate curl call):
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200
 ```
 
@@ -1015,7 +1027,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules?include[]=items&per_page=50"
 ```
 
@@ -1024,7 +1036,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/assignments?per_page=50"
 ```
 
@@ -1033,7 +1045,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/pages?per_page=50"
 ```
 
@@ -1042,7 +1054,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/discussion_topics?per_page=50"
 ```
 
@@ -1051,7 +1063,7 @@ proto = "=https"
 . ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups?per_page=50"
 ```
 
@@ -1064,7 +1076,7 @@ IDSTACK_GROUP_ID
 case "$GROUP_ID" in ''|*[!0-9]*) echo "GROUP_ID_BAD: $GROUP_ID"; exit 1 ;; esac
 printf 'header = "Authorization: Bearer %s"
 proto = "=https"
-' "$CANVAS_TOKEN" | curl -K - -s \
+' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups/$GROUP_ID/outcomes?per_page=50"
 ```
 
@@ -1601,7 +1613,10 @@ _idstack_skill="${CLAUDE_SKILL_DIR}"
 for _p in "${CLAUDE_PLUGIN_ROOT}" "$_idstack_skill" "${IDSTACK_HOME:-}" "$_idstack_cache"; do
   if [ -n "$_p" ] && [ -d "$_p" ]; then _IDSTACK="${_p%/}"; break; fi
 done
-if [ ! -x "$_IDSTACK/scripts/idstack-ste-check" ]; then echo "STE_CHECK_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "STE_CHECK_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-ste-check" "<path>"; fi
+IFS= read -r _STE_PATH <<'IDSTACK_STE_PATH'
+<path>
+IDSTACK_STE_PATH
+if [ ! -x "$_IDSTACK/scripts/idstack-ste-check" ]; then echo "STE_CHECK_MISSING: $_IDSTACK"; elif ! command -v python3 >/dev/null 2>&1; then echo "STE_CHECK_UNAVAILABLE"; else "$_IDSTACK/scripts/idstack-ste-check" "$_STE_PATH"; fi
 ```
 
 For the result, do the steps in "How to use the standard" in the "Writing Standard (ASD-STE100)" section of the preamble. Do the check a maximum of three times.

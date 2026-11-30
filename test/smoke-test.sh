@@ -525,7 +525,11 @@ done
 check "preamble has the four Step Review commands" \
   "[ \"\$(grep -cF '\"\$_IDSTACK/scripts/idstack-report-section\" ' '$IDSTACK_DIR/templates/preamble.md')\" -eq 4 ]"
 check "preamble Step Review has the approve command" \
-  "grep -qF 'idstack-report-section\" approve \"<path>\"' '$IDSTACK_DIR/templates/preamble.md'"
+  "grep -qF 'idstack-report-section\" approve \"\$_RS_PATH\"' '$IDSTACK_DIR/templates/preamble.md'"
+# A pasted path goes in through a quoted heredoc, not into a double-quoted
+# string, where $( ) or a backtick runs as a command (#233).
+check "no template pastes a path into a double-quoted shell string" \
+  "! grep -nF '\"<path>\"' '$IDSTACK_DIR'/skills/*/SKILL.md.tmpl '$IDSTACK_DIR/templates/preamble.md'"
 check "preamble Step Review commands name an install that has no report helper" \
   "grep -F '\"\$_IDSTACK/scripts/idstack-report-section\" ' '$IDSTACK_DIR/templates/preamble.md' | while IFS= read -r l; do _IDSTACK='$RS_NOHELPER' bash -c \"\$l\" | grep -qxF 'REPORT_SECTION_MISSING: $RS_NOHELPER' || exit 1; done"
 rm -rf "$RS_NOHELPER"
