@@ -2951,12 +2951,6 @@ suite_mutation "idstack-canvas-diff imports urllib.request" \
 import urllib.request
 " test-canvas-diff.py
 
-# 81b. A section that is not an object gives a python traceback again (#227).
-suite_mutation "migrate prints a traceback for a list import_metadata" \
-  scripts/idstack-migrate "except Exception as exc:
-    print(f'idstack-migrate: cannot migrate the manifest" "except ZeroDivisionError as exc:
-    print(f'idstack-migrate: cannot migrate the manifest" test-manifest-merge.sh
-
 # 81a. The home-profile rule compares real paths by name again: a .idstack linked
 # to ~/.IDSTACK gets past it (#235). Only a case-insensitive disk (macOS) shows it.
 _CI_DISK=$(mktemp -d) && mkdir "$_CI_DISK/a"
@@ -2969,6 +2963,12 @@ else
   skip_case "merge and migrate --init compare the home profile by name" "the disk is case-sensitive"
 fi
 rm -rf "$_CI_DISK"
+
+# 81b. A section that is not an object gives a python traceback again (#227).
+suite_mutation "migrate prints a traceback for a list import_metadata" \
+  scripts/idstack-migrate "except Exception as exc:
+    print(f'idstack-migrate: cannot migrate the manifest" "except ZeroDivisionError as exc:
+    print(f'idstack-migrate: cannot migrate the manifest" test-manifest-merge.sh
 
 echo ""
 echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
