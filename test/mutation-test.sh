@@ -132,6 +132,24 @@ regen() {
   fi
 }
 
+# mutate edits the copy in $WORK/r and does nothing else: a case calls fresh,
+# then mutate (once or more), then regen if it needs it, then expect_fail. The
+# python on stdin sets `old` (the text to replace) and `new` (what replaces it).
+# It must match exactly once. A snippet that needs more than that stays a
+# hand-written python block in its case.
+mutate() { # <file in the repo>
+  python3 -c '
+import sys
+p = sys.argv[1]
+ns = {}
+exec(sys.argv[2], ns)
+old, new = ns["old"], ns["new"]
+s = open(p, encoding="utf-8").read()
+assert s.count(old) == 1, "anchor count %d: %r" % (s.count(old), old)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+' "$WORK/r/$1" "$(cat)"
+}
+
 # Two helpers for a case that is one plain text replacement in one file. Each
 # replaces <old> with <new> in <file> (a path in the repo), regenerates, and runs
 # the suite that must fail. A mutation of a SKILL.md.tmpl or of a spliced template
@@ -205,13 +223,9 @@ fi
 # PY_LT_312 above.
 if [ "$PY_LT_312" = "1" ]; then
   fresh
-  python3 - "$WORK/r/scripts/idstack-status" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+  mutate scripts/idstack-status <<'PY'
 old = "print('SKILLS_COMPLETED: ' + ','.join(sorted(completed)))"
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, "print(f'SKILLS_COMPLETED: {','.join(sorted(completed))}')")
-open(p,'w').write(s)
+new = "print(f'SKILLS_COMPLETED: {','.join(sorted(completed))}')"
 PY
   expect_fail "preamble f-string regression" "$WORK/r/test/test-preamble-python.sh"
 else
@@ -221,13 +235,9 @@ fi
 
 # 2. course-import dropped from SUGGESTED_NEXT -> test-preamble-python must fail
 fresh
-python3 - "$WORK/r/scripts/idstack-status" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate scripts/idstack-status <<'PY'
 old = "    ('course-import', 'learning-objectives'),\n"
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, "")
-open(p,'w').write(s)
+new = ""
 PY
 expect_fail "course-import suggestion regression" "$WORK/r/test/test-preamble-python.sh"
 
@@ -350,13 +360,9 @@ expect_fail "stale generated SKILL.md" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 # 10. missing Top recommendations -> smoke-test must fail. The closing Step
 # Review of each report skill names the section.
 fresh
-python3 - "$WORK/r/skills/learning-objectives/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/learning-objectives/SKILL.md.tmpl <<'PY'
 old = "Section: `## Summary`, `## Top recommendations`, `## Limitations` and `## Next steps`"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Section: `## Summary`, `## Limitations` and `## Next steps`", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Section: `## Summary`, `## Limitations` and `## Next steps`"
 PY
 regen
 expect_fail "missing Top recommendations" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -404,13 +410,9 @@ expect_fail "second-CLI dist/ bundle returns" "$WORK/r/test/smoke-test.sh" "$WOR
 # reopen the landing page — the single most user-visible surface — to stale
 # capability claims. This is the mutation that catches that rewrite.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate docs/index.html <<'PY'
 old = '<h2 id="install-title">'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '<p>Also runs in OpenAI Codex CLI.</p>\n        ' + old, 1)  # IDSTACK_CLI_LEAK_ALLOW
-open(p, 'w', encoding='utf-8').write(s)
+new = '<p>Also runs in OpenAI Codex CLI.</p>\n        ' + old  # IDSTACK_CLI_LEAK_ALLOW
 PY
 expect_fail "untagged reference in a file with tagged lines" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -421,13 +423,9 @@ expect_fail "untagged reference in a file with tagged lines" "$WORK/r/test/smoke
 # a line tag now, and this mutation is what keeps it from regressing to a
 # string filter.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate docs/index.html <<'PY'
 old = '<h2 id="install-title">'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '<p>Reviewed by Gemini Code Assist. Also runs in Codex CLI.</p>\n        ' + old, 1)  # IDSTACK_CLI_LEAK_ALLOW
-open(p, 'w', encoding='utf-8').write(s)
+new = '<p>Reviewed by Gemini Code Assist. Also runs in Codex CLI.</p>\n        ' + old  # IDSTACK_CLI_LEAK_ALLOW
 PY
 expect_fail "claim carrying the bot's name is not exempt" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -561,13 +559,9 @@ expect_fail "committed docs/superpowers is not sweep-exempt" "$WORK/r/test/smoke
 
 # 24a. shipped renderer stops escaping '<' -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/renderer-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/renderer-helper.js <<'PY'
 old = "    .replace(/</g, '&lt;')\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "shipped renderer stops escaping '<'" "$WORK/r/test/test-extension.sh"
 
@@ -575,13 +569,9 @@ expect_fail "shipped renderer stops escaping '<'" "$WORK/r/test/test-extension.s
 # as the root -> test-extension must fail. The old suite tested extractor.js's
 # copy (via a .cjs twin); sidepanel.js imports content/extractor-core.js.
 fresh
-python3 - "$WORK/r/extension/content/extractor-core.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor-core.js <<'PY'
 old = "isCourseRoot: !!match,"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "isCourseRoot: !!anyCourseMatch,", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "isCourseRoot: !!anyCourseMatch,"
 PY
 expect_fail "side panel course-root detector matches every course page" "$WORK/r/test/test-extension.sh"
 
@@ -597,37 +587,25 @@ expect_fail "hand-copied .cjs twin back in extension/" "$WORK/r/test/test-extens
 # 24c. RUN_AUDIT stops holding the reply channel open -> test-extension must
 # fail. Without `return true` Chrome closes the port and the panel gets undefined.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "      return true; // async reply\n    }\n\n    if (request.action === 'CRAWL_AND_AUDIT_COURSE')"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    }\n\n    if (request.action === 'CRAWL_AND_AUDIT_COURSE')", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    }\n\n    if (request.action === 'CRAWL_AND_AUDIT_COURSE')"
 PY
 expect_fail "service worker drops return true for RUN_AUDIT" "$WORK/r/test/test-extension.sh"
 
 # 24d. re-auditing a page appends a duplicate dossier entry -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/storage.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/storage.js <<'PY'
 old = "if (existingIdx >= 0) {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (existingIdx > 0) {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (existingIdx > 0) {"
 PY
 expect_fail "dossier replace-by-url off by one" "$WORK/r/test/test-extension.sh"
 
 # 24e. side panel hides the course-audit button on a course root -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "isCourseRoot ? 'block' : 'none'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "isCourseRoot ? 'none' : 'block'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "isCourseRoot ? 'none' : 'block'"
 PY
 expect_fail "course-audit button hidden on a course root" "$WORK/r/test/test-extension.sh"
 
@@ -639,13 +617,9 @@ expect_fail "course-audit button hidden on a course root" "$WORK/r/test/test-ext
 # Canvas pages assignments 50 at a time; reading only page 1 audited the first
 # 50 of an 80-assignment course without saying so.
 fresh
-python3 - "$WORK/r/extension/background/canvas-crawler.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/canvas-crawler.js <<'PY'
 old = "assignmentsUrl = next ? next[1] : null;"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "assignmentsUrl = null;", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "assignmentsUrl = null;"
 PY
 expect_fail "canvas crawler ignores Link rel=next" node "$WORK/r/test/test-crawler.mjs"
 
@@ -672,13 +646,9 @@ expect_fail "canvas crawler swallows assignment-fetch failures" node "$WORK/r/te
 # server-supplied links; without the cap a Link cycle crawls until OOM. The test
 # fake is finite (12 pages) so this fails in milliseconds instead of hanging.
 fresh
-python3 - "$WORK/r/extension/background/canvas-crawler.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/canvas-crawler.js <<'PY'
 old = "if (page > MAX_ASSIGNMENT_PAGES) {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (false) {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (false) {"
 PY
 expect_fail "canvas crawler page cap removed" node "$WORK/r/test/test-crawler.mjs"
 
@@ -708,88 +678,60 @@ expect_fail "course prompt cuts the assignment list mid-block" node "$WORK/r/tes
 
 # 26a. TIER_METADATA relabels T2 as randomized trials -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/evidence-base.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/evidence-base.js <<'PY'
 old = "T2: { label: 'Quasi-experimental with controls', description: 'Quasi-experimental with appropriate controls'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "T2: { label: 'Controlled trial', description: 'Peer-reviewed empirical randomized or quasi-experimental studies'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "T2: { label: 'Controlled trial', description: 'Peer-reviewed empirical randomized or quasi-experimental studies'"
 PY
 expect_fail "tier scale puts randomized trials in T2" "$WORK/r/test/test-extension.sh"
 
 # 26b. the demo cites Biggs as [Alignment-3] [T2] again -> test-extension must
 # fail. references.md files Biggs as [Alignment-1] T5; [Alignment-3] is Pereira, T5.
 fresh
-python3 - "$WORK/r/extension/background/parser-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/parser-helper.js <<'PY'
 old = "tier: 'T5',\n        citation: '[Alignment-1] Direct Constructive Alignment',\n        observation: 'Learning objectives"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "tier: 'T2',\n        citation: '[Alignment-3] Direct Constructive Alignment',\n        observation: 'Learning objectives", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "tier: 'T2',\n        citation: '[Alignment-3] Direct Constructive Alignment',\n        observation: 'Learning objectives"
 PY
 expect_fail "demo cites Biggs as [Alignment-3] T2" "$WORK/r/test/test-extension.sh"
 
 # 26c. the demo cites the nonexistent [Cognitive-2] again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/parser-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/parser-helper.js <<'PY'
 old = "'[CogLoad-1] Cognitive Load & Chunking'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "'[Cognitive-2] Cognitive Load & Chunking'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "'[Cognitive-2] Cognitive Load & Chunking'"
 PY
 expect_fail "demo cites nonexistent [Cognitive-2]" "$WORK/r/test/test-extension.sh"
 
 # 26d. the course prompt cites Biggs uncoded at T2 again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/prompts.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/prompts.js <<'PY'
 old = "([Alignment-1] Biggs (1996) [T5])."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(Biggs 1996 [T2], Liou et al. 2023 [T2]).", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "(Biggs 1996 [T2], Liou et al. 2023 [T2])."
 PY
 expect_fail "course prompt cites Biggs uncoded at T2" "$WORK/r/test/test-extension.sh"
 
 # 26e. the page prompt asks for a 'suggestion' severity again -> test-extension
 # must fail. The course prompt, the reports and the side panel use critical|warning|info.
 fresh
-python3 - "$WORK/r/extension/shared/prompts.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/prompts.js <<'PY'
 old = '"severity": "critical | warning | info",'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '"severity": "critical | warning | suggestion",', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '"severity": "critical | warning | suggestion",'
 PY
 expect_fail "page prompt asks for a suggestion severity" "$WORK/r/test/test-extension.sh"
 
 # 26f. the course prompt drops the canonical tier scale -> test-extension must
 # fail. Without it the model rates tiers on whatever scale it assumes.
 fresh
-python3 - "$WORK/r/extension/shared/prompts.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/prompts.js <<'PY'
 old = "Rate each finding's evidence tier on this scale:\n${TIER_SCALE}\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "course prompt drops the tier scale" "$WORK/r/test/test-extension.sh"
 
 # 26g. the side panel styles a 'suggestion' finding card again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.css" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.css <<'PY'
 old = ".finding-card.severity-info {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, ".finding-card.severity-suggestion {\n  border-left-color: #2f7a4a;\n}\n\n.finding-card.severity-info {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ".finding-card.severity-suggestion {\n  border-left-color: #2f7a4a;\n}\n\n.finding-card.severity-info {"
 PY
 expect_fail "side panel styles a suggestion severity" "$WORK/r/test/test-extension.sh"
 
@@ -801,25 +743,17 @@ expect_fail "side panel styles a suggestion severity" "$WORK/r/test/test-extensi
 
 # 27a. RUN_AUDIT audits a page with no readable text again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "if (wordCount < MIN_AUDIT_WORDS) {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (false) {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (false) {"
 PY
 expect_fail "RUN_AUDIT audits a page with no text" "$WORK/r/test/test-extension.sh"
 
 # 27b. malformed model JSON is saved and handed to the panel again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "throw new Error('The AI response is not in the audit format. Try the audit again.');"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "malformed model JSON saved to history" "$WORK/r/test/test-extension.sh"
 
@@ -843,38 +777,26 @@ expect_fail "API key sent in the URL query string" "$WORK/r/test/test-extension.
 # kills a service worker whose fetch response takes over 30 s, and the panel
 # then gets a closed message port instead of an explanation.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "const signal = AbortSignal.timeout(LLM_TIMEOUT_MS);"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "const signal = new AbortController().signal;", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "const signal = new AbortController().signal;"
 PY
 expect_fail "model fetch without a timeout" "$WORK/r/test/test-extension.sh"
 
 # 27e. the worker drops the reason the extractor or panel gave for an unread
 # page -> test-extension must fail. The user would see a generic word count.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "request.payload?.emptyReason || "
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "refusal reason from the extractor/panel dropped" "$WORK/r/test/test-extension.sh"
 
 # 27f. a course with no syllabus and no assignments is audited again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "if (!courseData.syllabus.trim() && courseData.assignments.length === 0) {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (false) {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (false) {"
 PY
 expect_fail "empty course audited" "$WORK/r/test/test-extension.sh"
 
@@ -887,176 +809,120 @@ expect_fail "empty course audited" "$WORK/r/test/test-extension.sh"
 
 # 28a. the worker gates on sender.id, which a content script shares -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "if (!String(sender.url || '').startsWith(chrome.runtime.getURL(''))) return;"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (sender.id !== chrome.runtime.id) return;", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (sender.id !== chrome.runtime.id) return;"
 PY
 expect_fail "service worker trusts content-script senders" "$WORK/r/test/test-extension.sh"
 
 # 28b. the course origin may carry a path or query again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "target.origin !== origin || "
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "course origin smuggles a path" "$WORK/r/test/test-extension.sh"
 
 # 28c. the course id may carry a path again -> test-extension must fail. fetch
 # normalizes '../' segments, so '../../users/self' is any credentialed GET on the host.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = " || !/^\\d+$/.test(courseId)"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "course id smuggles a path" "$WORK/r/test/test-extension.sh"
 
 # 28d. the <all_urls> content script comes back -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/manifest.json" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/manifest.json <<'PY'
 old = '  "permissions": [\n'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '  "content_scripts": [\n    {\n      "matches": ["<all_urls>"],\n      "js": ["content/extractor.js"],\n      "run_at": "document_idle"\n    }\n  ],\n' + old, 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '  "content_scripts": [\n    {\n      "matches": ["<all_urls>"],\n      "js": ["content/extractor.js"],\n      "run_at": "document_idle"\n    }\n  ],\n' + old
 PY
 expect_fail "<all_urls> content script back" "$WORK/r/test/test-extension.sh"
 
 # 28e. the per-site optional host permission is dropped -> test-extension must
 # fail. Canvas outside instructure.com could then never be crawled.
 fresh
-python3 - "$WORK/r/extension/manifest.json" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/manifest.json <<'PY'
 old = '  ],\n  "optional_host_permissions": [\n    "https://*/*"\n  ]\n'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '  ]\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '  ]\n'
 PY
 expect_fail "custom-domain permission dropped" "$WORK/r/test/test-extension.sh"
 
 # 28f. the icon click toggles the panel directly again -> test-extension must
 # fail. Chrome's side-panel toggle path skips the activeTab grant.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "setPanelBehavior({ openPanelOnActionClick: false })"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "setPanelBehavior({ openPanelOnActionClick: true })", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "setPanelBehavior({ openPanelOnActionClick: true })"
 PY
 expect_fail "icon click no longer grants activeTab" "$WORK/r/test/test-extension.sh"
 
 # 28g. the site permission is requested after an await -> test-extension must
 # fail. Chrome rejects permissions.request once the click's user gesture is gone.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "    let granted = false;\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    await refreshActiveTab();\n" + old, 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    await refreshActiveTab();\n" + old
 PY
 expect_fail "site permission requested after an await" "$WORK/r/test/test-extension.sh"
 
 # 28h. the extractor's final statement no longer yields the payload -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "} else {\n  extractPageContent();\n}\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "}\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "}\n"
 PY
 expect_fail "extractor no longer returns its payload" "$WORK/r/test/test-extension.sh"
 
 # 28i. a top-level const in the extractor -> test-extension must fail. The panel
 # re-injects into the same isolated world, where a redeclaration throws.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "function detectPageType("
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "const EXTRACTOR_READY = true;\n" + old, 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "const EXTRACTOR_READY = true;\n" + old
 PY
 expect_fail "extractor breaks on re-injection" "$WORK/r/test/test-extension.sh"
 
 # 28j. an unreadable tab is sent with no explanation -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "      emptyReason: 'idstack cannot read this tab. If you moved to this tab from a different tab, click the idstack toolbar icon. Then audit again. idstack cannot read browser pages, for example chrome:// pages and the Chrome Web Store.'\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "unreadable tab sent with no explanation" "$WORK/r/test/test-extension.sh"
 
 # 28k. the Chrome floor for sidePanel.open is dropped -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/manifest.json" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/manifest.json <<'PY'
 old = '  "minimum_chrome_version": "116",\n'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 expect_fail "Chrome floor for sidePanel.open dropped" "$WORK/r/test/test-extension.sh"
 
 # 28l. the course crawl ignores a denied site permission -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "    if (!granted) {"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    if (false) {", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    if (false) {"
 PY
 expect_fail "course crawl runs after the site permission is denied" "$WORK/r/test/test-extension.sh"
 
 # 28m. the icon click no longer opens the panel -> test-extension must fail.
 # With openPanelOnActionClick off, onClicked is the only way the panel opens.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "  chrome.sidePanel.open({ windowId: tab.windowId });\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "icon click no longer opens the panel" "$WORK/r/test/test-extension.sh"
 
 # 28n. the panel ignores the worker's TAB_ACCESS_GRANTED -> test-extension must
 # fail. After a tab switch and an icon click the header would stay stale.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "  if (msg && msg.action === 'TAB_ACCESS_GRANTED') refreshActiveTab();\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "panel ignores newly granted tab access" "$WORK/r/test/test-extension.sh"
 
@@ -1068,112 +934,76 @@ expect_fail "panel ignores newly granted tab access" "$WORK/r/test/test-extensio
 
 # 29a. a Modules page reads only the first item title -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "Array.from(document.querySelectorAll('.module-item-title'))"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "[document.querySelector('.module-item-title')]", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "[document.querySelector('.module-item-title')]"
 PY
 expect_fail "Modules page reads only the first item title" "$WORK/r/test/test-extension.sh"
 
 # 29b. a course home in Modules view is not detected -> test-extension must fail.
 # Canvas's modules container is #context_modules, and the course home URL has no /modules.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "'#context_modules, #modules'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "'#modules'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "'#modules'"
 PY
 expect_fail "course home in Modules view not detected" "$WORK/r/test/test-extension.sh"
 
 # 29c. an unrecognized Canvas view falls back to the whole page -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "content = mainBody ? (mainBody.innerText || mainBody.textContent || '').trim() : '';"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "content = mainBody ? (mainBody.innerText || mainBody.textContent || '').trim() : (document.body ? (document.body.innerText || document.body.textContent || '').trim() : '');", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "content = mainBody ? (mainBody.innerText || mainBody.textContent || '').trim() : (document.body ? (document.body.innerText || document.body.textContent || '').trim() : '');"
 PY
 expect_fail "Canvas page falls back to the whole document body" "$WORK/r/test/test-extension.sh"
 
 # 29d. the student-record guard is disabled -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "if (studentRecordUrl.test(url.replace("
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "if (false && studentRecordUrl.test(url.replace(", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "if (false && studentRecordUrl.test(url.replace("
 PY
 expect_fail "student-record page guard disabled" "$WORK/r/test/test-extension.sh"
 
 # 29e. custom-domain Canvas course pages are not detected as Canvas -> test-extension
 # must fail. They would go through the generic reader, which reads [role=main].
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = r" || /\/courses\/\d+(?:[/?#]|$)/.test(url)"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "custom-domain Canvas course page not detected as Canvas" "$WORK/r/test/test-extension.sh"
 
 # 29f. any /courses/<slug> site is treated as Canvas again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = r"/\/courses\/\d+(?:[/?#]|$)/.test(url)"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "url.includes('/courses/')", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "url.includes('/courses/')"
 PY
 expect_fail "non-Canvas /courses/<slug> site treated as Canvas" "$WORK/r/test/test-extension.sh"
 
 # 29g. rubric pages lose their text without the body fallback -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = ", #rubrics'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "'"
 PY
 expect_fail "rubric text lost with the body fallback" "$WORK/r/test/test-extension.sh"
 
 # 29h. Google Docs are read from the editor DOM again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "  if (!doc) return data;\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "  return data;\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "  return data;\n"
 PY
 expect_fail "Google Docs read from the canvas-rendered DOM" "$WORK/r/test/test-extension.sh"
 
 # 29i. the Docs export accepts any content type -> test-extension must fail. A
 # signed-out export answers 200 with an HTML sign-in page, audited as the document.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = " || !(res.headers.get('content-type') || '').startsWith('text/plain')"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "HTML sign-in page audited as the Google Doc" "$WORK/r/test/test-extension.sh"
 
@@ -1189,22 +1019,16 @@ expect_fail "HTML sign-in page audited as the Google Doc" "$WORK/r/test/test-ext
 # 30a. a page audit is labelled with the tab active when the reply lands ->
 # test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "renderResults(response.data, sent);"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "renderResults(response.data, activePayload);", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "renderResults(response.data, activePayload);"
 PY
 expect_fail "page audit labelled with the tab active when the reply lands" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30b. a course audit is labelled with the current page, not the course the
 # worker crawled -> test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = ("renderResults(response.data, {\n"
        "              // Not the course home's URL: a course-home page audit has that id in the dossier.\n"
        "              url: `${origin}/courses/${courseId}#full-course`,\n"
@@ -1212,9 +1036,7 @@ old = ("renderResults(response.data, {\n"
        "              courseTitle: response.courseData?.title || null,\n"
        "              pageType: FULL_AUDIT_PAGE_TYPE\n"
        "            });")
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "renderResults(response.data, activePayload);", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "renderResults(response.data, activePayload);"
 PY
 expect_fail "course audit label ignores the crawled course" node "$WORK/r/test/test-sidepanel-state.mjs"
 
@@ -1222,77 +1044,53 @@ expect_fail "course audit label ignores the crawled course" node "$WORK/r/test/t
 # fail. A slow injection for a tab the user already left overwrites the newer
 # tab's title and payload, and the next audit sends the wrong page.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "const seq = ++refreshSeq;"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "const seq = refreshSeq;", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "const seq = refreshSeq;"
 PY
 expect_fail "stale tab refresh overwrites a newer tab" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30d. an error leaves the previous result actionable -> test-sidepanel-state
 # must fail. Add to Dossier would save the last success under the failed page.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "\n  activeAuditItem = null;\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "\n"
 PY
 expect_fail "error leaves the previous result actionable" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30e. the action bar hidden by an error never comes back -> test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "  if (actionsBar) actionsBar.style.display = '';\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "action bar never returns after an error" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30f. Copy to Clipboard says "Copied!" whether or not the write worked ->
 # test-sidepanel-state must fail. The .catch keeps the failure on the label.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "copyWithFeedback(copyBtn, contentToCopy, '📋 Copy to Clipboard');"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "navigator.clipboard.writeText(contentToCopy).catch(() => {}); copyBtn.textContent = '✓ Copied!';", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "navigator.clipboard.writeText(contentToCopy).catch(() => {}); copyBtn.textContent = '✓ Copied!';"
 PY
 expect_fail "copy button claims success on a rejected write" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30g. Copy Markdown lets a rejected write escape the click handler ->
 # test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "await copyWithFeedback(copyDossierMdBtn, md, '📋 Copy Markdown');"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "await navigator.clipboard.writeText(md); copyDossierMdBtn.textContent = '✓ Copied!';", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "await navigator.clipboard.writeText(md); copyDossierMdBtn.textContent = '✓ Copied!';"
 PY
 expect_fail "dossier copy leaks an unhandled rejection" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30h. Retry always runs the single-page audit -> test-sidepanel-state must
 # fail. A failed course audit was retried as an audit of the current page.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "if (lastAuditBtn) lastAuditBtn.click();"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "document.getElementById('audit-btn').click();", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "document.getElementById('audit-btn').click();"
 PY
 expect_fail "Retry always runs the single-page audit" node "$WORK/r/test/test-sidepanel-state.mjs"
 
@@ -1301,13 +1099,9 @@ expect_fail "Retry always runs the single-page audit" node "$WORK/r/test/test-si
 # and ask for access to, the course or site now active. Both switch scenarios (to a
 # non-course tab, and to another course root, which keeps the button visible) fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "      if (lastCourseTarget && lastCourseTarget !== `${ctx.origin}/courses/${ctx.courseId}`) return;\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "Retry audits the course or site now active, not the one that failed" node "$WORK/r/test/test-sidepanel-state.mjs"
 
@@ -1315,49 +1109,33 @@ expect_fail "Retry audits the course or site now active, not the one that failed
 # fail. They said "Thank you for your feedback!", but the panel has no telemetry,
 # so no vote went anywhere (#152). Feedback goes to the form instead.
 fresh
-python3 - "$WORK/r/extension/sidepanel/renderer-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/renderer-helper.js <<'PY'
 old = '>Tell us about this audit</a>'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, old + '\n      <button class="feedback-btn" data-vote="up">Yes</button>', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = old + '\n      <button class="feedback-btn" data-vote="up">Yes</button>'
 PY
 expect_fail "vote buttons that send nothing come back" node "$WORK/r/test/test-renderer-helper.mjs"
 
 # 30j. the renderer trusts a non-array findings value -> test-renderer-helper must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/renderer-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/renderer-helper.js <<'PY'
 old = "Array.isArray(data.findings) ? data.findings.filter((f) => f && typeof f === 'object') : []"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "data.findings || []", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "data.findings || []"
 PY
 expect_fail "renderer trusts non-array findings" node "$WORK/r/test/test-renderer-helper.mjs"
 
 # 30k. the renderer keeps null and non-object findings -> test-renderer-helper must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/renderer-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/renderer-helper.js <<'PY'
 old = ".filter((f) => f && typeof f === 'object')"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "renderer crashes on a null finding entry" node "$WORK/r/test/test-renderer-helper.mjs"
 
 # 30l. the renderer calls toLowerCase on a non-string tier -> test-renderer-helper must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/renderer-helper.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/renderer-helper.js <<'PY'
 old = "String(f.tier || 'T1')"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(f.tier || 'T1')", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "(f.tier || 'T1')"
 PY
 expect_fail "renderer calls toLowerCase on a non-string tier" node "$WORK/r/test/test-renderer-helper.mjs"
 
@@ -1368,37 +1146,25 @@ expect_fail "renderer calls toLowerCase on a non-string tier" node "$WORK/r/test
 # must fail. The export took its label from the active tab, so a dossier
 # exported from another tab named the wrong course (#155).
 fresh
-python3 - "$WORK/r/extension/shared/dossier-compiler.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/dossier-compiler.js <<'PY'
 old = "  if (keys.length > 1) return 'Several courses';\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "  return fallback;\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "  return fallback;\n"
 PY
 expect_fail "dossier label ignores the audited course" node "$WORK/r/test/test-dossier-compiler.mjs"
 
 # 30o. the side panel stops storing each item's course -> test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "    courseId: detectCourseContext(source?.url).courseId,\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "dossier items do not keep their course" node "$WORK/r/test/test-sidepanel-state.mjs"
 
 # 30p. Copy Markdown takes the label from the active tab again -> test-sidepanel-state must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "    const courseTitle = dossierCourseLabel(dossier);\n    const md = compileDossierToMarkdown(dossier, courseTitle);\n    await copyWithFeedback"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    const courseTitle = activeCourseContext && activeCourseContext.courseId ? `Course ${activeCourseContext.courseId}` : 'Canvas Course';\n    const md = compileDossierToMarkdown(dossier, courseTitle);\n    await copyWithFeedback", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    const courseTitle = activeCourseContext && activeCourseContext.courseId ? `Course ${activeCourseContext.courseId}` : 'Canvas Course';\n    const md = compileDossierToMarkdown(dossier, courseTitle);\n    await copyWithFeedback"
 PY
 expect_fail "Copy Markdown labels the dossier from the active tab" node "$WORK/r/test/test-sidepanel-state.mjs"
 
@@ -1413,86 +1179,58 @@ expect_fail "Copy Markdown labels the dossier from the active tab" node "$WORK/r
 
 # 31a. the side panel's absolute no-PII promise returns -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/index.html <<'PY'
 old = "<h4>Privacy & Student Data</h4>"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, old + "\n          <p>No student PII is ever collected, retained, or used for model training.</p>", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = old + "\n          <p>No student PII is ever collected, retained, or used for model training.</p>"
 PY
 expect_fail "absolute no-PII promise back in the side panel" "$WORK/r/test/test-extension.sh"
 
 # 31b. the free-tier data-use disclosure is dropped from the side panel -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/index.html <<'PY'
 old = " On Google's free tier, Google can use this content to improve its products."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "free-tier data-use disclosure dropped from the side panel" "$WORK/r/test/test-extension.sh"
 
 # 31c. demo mode advertised as a service tier again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/index.html <<'PY'
 old = "Without a key, idstack runs in demo mode. Each audit then shows the same sample findings for all pages. In demo mode, idstack does not send the page text out of your browser."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Leave blank to use the built-in free demo tier.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Leave blank to use the built-in free demo tier."
 PY
 expect_fail "demo advertised as a service tier again" "$WORK/r/test/test-extension.sh"
 
 # 31d. the privacy policy names the wrong storage area for the API key -> test-extension must fail.
 fresh
-python3 - "$WORK/r/PRIVACY.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate PRIVACY.md <<'PY'
 old = "Your Google API key is saved in `chrome.storage.local`, on this device only."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Your Google API key is saved in `chrome.storage.sync`.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Your Google API key is saved in `chrome.storage.sync`."
 PY
 expect_fail "privacy policy names the wrong storage area for the API key" "$WORK/r/test/test-extension.sh"
 
 # 31e. the never-accesses-PII claim is back in the privacy policy -> test-extension must fail.
 fresh
-python3 - "$WORK/r/PRIVACY.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate PRIVACY.md <<'PY'
 old = "- **No tracking.**"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "- **Curriculum-Only Processing:** The extension only reads public or instructor-accessible course materials (syllabi, module structures, assignment guidelines, and rubrics). It never accesses student rosters, student submissions, student grades, or any Personally Identifiable Information (PII).\n" + old, 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "- **Curriculum-Only Processing:** The extension only reads public or instructor-accessible course materials (syllabi, module structures, assignment guidelines, and rubrics). It never accesses student rosters, student submissions, student grades, or any Personally Identifiable Information (PII).\n" + old
 PY
 expect_fail "never-accesses-PII claim back in the privacy policy" "$WORK/r/test/test-extension.sh"
 
 # 31f. PRIVACY.md promises an audit history again, which the extension no
 # longer keeps -> test-extension must fail.
 fresh
-python3 - "$WORK/r/PRIVACY.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate PRIVACY.md <<'PY'
 old = "The extension keeps no audit history."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "The last 20 audit results are kept in `chrome.storage.local` too.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "The last 20 audit results are kept in `chrome.storage.local` too."
 PY
 expect_fail "audit history promised again" "$WORK/r/test/test-extension.sh"
 
 # 31g. the README crawler bullet overclaims again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/README.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate README.md <<'PY'
 old = "Reads the course syllabus and assignment descriptions through Canvas's API using your active browser session."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Crawls published syllabus items, modules, assignments, discussions, and quizzes in the background using your active browser session.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Crawls published syllabus items, modules, assignments, discussions, and quizzes in the background using your active browser session."
 PY
 expect_fail "README crawler bullet overclaims again" "$WORK/r/test/test-extension.sh"
 
@@ -1500,52 +1238,36 @@ expect_fail "README crawler bullet overclaims again" "$WORK/r/test/test-extensio
 # must fail. Run directly: test-extractor.mjs would also fail under test-extension.sh,
 # leaving GUARDED ambiguous about which assertion caught it.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = "|conversations"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "docs say Inbox is refused but the extractor reads it" node "$WORK/r/test/test-disclosures.mjs"
 
 # 31i. the FERPA-compliance claim is back in the privacy policy -> test-extension must fail.
 # idstack cannot certify FERPA compliance; that determination is the institution's.
 fresh
-python3 - "$WORK/r/PRIVACY.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate PRIVACY.md <<'PY'
 old = "The extension is built to audit course materials, not student records."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "The idstack Chrome Extension is designed with a strict privacy-first and FERPA-compliant architecture.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "The idstack Chrome Extension is designed with a strict privacy-first and FERPA-compliant architecture."
 PY
 expect_fail "FERPA-compliance claim back in the privacy policy" "$WORK/r/test/test-extension.sh"
 
 # 31j. the policy stops naming a host the manifest can reach -> test-extension must fail.
 # #89 added a host to host_permissions without a word in PRIVACY.md.
 fresh
-python3 - "$WORK/r/PRIVACY.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate PRIVACY.md <<'PY'
 old = "Generative Language API (`generativelanguage.googleapis.com`)"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Generative Language API", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Generative Language API"
 PY
 expect_fail "privacy policy omits a host the manifest can reach" "$WORK/r/test/test-extension.sh"
 
 # 32. the side panel stops filling its version badge from the manifest -> test-extension
 # must fail. A hand-written badge once kept the old version after a manifest bump.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = '  versionBadge.textContent = `v${major}.${minor}`;\n'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 expect_fail "side panel version badge drifts from the manifest" "$WORK/r/test/test-extension.sh"
 
@@ -1577,13 +1299,9 @@ expect_fail "notch-safe gutter loses its env() inset" "$WORK/r/test/smoke-test.s
 # declaration is still present, so an existence check on --tap-min would pass.
 # Proves the assertion requires exactly one declaration, not merely the string.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "  </style>"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    @media (max-width: 480px) { :root { --tap-min: 30px; } }\n" + old, 1)
-open(p, 'w').write(s)
+new = "    @media (max-width: 480px) { :root { --tap-min: 30px; } }\n" + old
 PY
 expect_fail "a later override shrinks the 44px touch target" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1592,13 +1310,9 @@ expect_fail "a later override shrinks the 44px touch target" "$WORK/r/test/smoke
 # visible bug -- measured in Chrome as 305px of the install command unreachable
 # when an element does overflow.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "    html { scroll-behavior: smooth; }"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    html { scroll-behavior: smooth; overflow-x: clip; }", 1)
-open(p, 'w').write(s)
+new = "    html { scroll-behavior: smooth; overflow-x: clip; }"
 PY
 expect_fail "root overflow-x clip masks page overflow" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1623,13 +1337,9 @@ expect_fail "touch-target floor hoisted into a desktop-only query" "$WORK/r/test
 # stylesheet, so a scanner that stops at the first block is blind to it --
 # and that blindness would also defeat mutation 34.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "</head>"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "<style>:root{--tap-min:30px}</style>\n</head>", 1)
-open(p, 'w').write(s)
+new = "<style>:root{--tap-min:30px}</style>\n</head>"
 PY
 expect_fail "a second <style> block overrides the touch-target token" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1637,17 +1347,13 @@ expect_fail "a second <style> block overrides the touch-target token" "$WORK/r/t
 # which applies ABOVE 480px. The prelude still contains the breakpoint string,
 # so a substring match counts it as scoped when it is inverted.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = """    @media (max-width: 480px) {
       .pipeline-flow { grid-template-columns: 1fr; }
     }"""
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, """    @media not all and (max-width: 480px) {
+new = ("""    @media not all and (max-width: 480px) {
       .pipeline-flow { grid-template-columns: 1fr; }
-    }""", 1)
-open(p, 'w').write(s)
+    }""")
 PY
 expect_fail "an inverted @media prelude passes as breakpoint-scoped" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1656,26 +1362,18 @@ expect_fail "an inverted @media prelude passes as breakpoint-scoped" "$WORK/r/te
 # var(--tap-min), so a positive check that stops at the first match cannot see
 # it -- only counting the declarations sheet-wide can.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "  </style>"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    .copy-btn { min-height: 30px; }\n" + old, 1)
-open(p, 'w').write(s)
+new = "    .copy-btn { min-height: 30px; }\n" + old
 PY
 expect_fail "a later base rule outranks the touch-target token" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 40. The viewport clip returns as the `overflow` shorthand rather than the
 # `overflow-x` longhand. Same rendered effect, different spelling.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "    html { scroll-behavior: smooth; }"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    html { scroll-behavior: smooth; overflow: clip; }", 1)
-open(p, 'w').write(s)
+new = "    html { scroll-behavior: smooth; overflow: clip; }"
 PY
 expect_fail "root overflow shorthand masks page overflow" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1683,13 +1381,9 @@ expect_fail "root overflow shorthand masks page overflow" "$WORK/r/test/smoke-te
 # contains `1fr`, so an unanchored match treats the two-column regression as
 # satisfying the single-column assertion.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "      .pipeline-flow { grid-template-columns: 1fr; }"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "      .pipeline-flow { grid-template-columns: 1fr 1fr; }", 1)
-open(p, 'w').write(s)
+new = "      .pipeline-flow { grid-template-columns: 1fr 1fr; }"
 PY
 expect_fail "pipeline stays two-column at the mobile breakpoint" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1699,13 +1393,9 @@ expect_fail "pipeline stays two-column at the mobile breakpoint" "$WORK/r/test/s
 # catches this, by measuring the button at 375px. This mutation is the reason
 # test-rendered-landing.js exists: it forbids the outcome, not the spelling.
 fresh
-python3 - "$WORK/r/docs/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate docs/index.html <<'PY'
 old = "  </style>"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    @media (max-width: 480px) { .copy-btn, .btn-badge { min-height: 30px; } }\n" + old, 1)
-open(p, 'w').write(s)
+new = "    @media (max-width: 480px) { .copy-btn, .btn-badge { min-height: 30px; } }\n" + old
 PY
 expect_fail "a selector list shrinks the touch target past the text guard" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1725,13 +1415,9 @@ expect_fail "the checker runs with an empty word list" python3 "$WORK/r/test/tes
 
 # 43b. The checker stops finding semicolons -> test-ste-check must fail.
 fresh
-python3 - "$WORK/r/scripts/idstack-ste-check" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-ste-check <<'PY'
 old = "        if ';' in part:\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "        if '\\x00' in part:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "        if '\\x00' in part:\n"
 PY
 expect_fail "the checker misses a semicolon" python3 "$WORK/r/test/test-ste-check.py"
 
@@ -1743,26 +1429,18 @@ expect_fail "the checker accepts a 26-word description" python3 "$WORK/r/test/te
 # 43d. The checker loses its no-text guard -> test-ste-check must fail.
 # An empty input must give exit 2, not "no problems".
 fresh
-python3 - "$WORK/r/scripts/idstack-ste-check" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-ste-check <<'PY'
 old = "    if not files or (read and not units):\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    if False:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    if False:\n"
 PY
 expect_fail "the checker accepts input that has no text" python3 "$WORK/r/test/test-ste-check.py"
 
 # 43e. The checker stops reporting an inline element that has no end tag -> test-ste-check
 # must fail. The text in that element is not examined, so a silent recovery lets it pass.
 fresh
-python3 - "$WORK/r/scripts/idstack-ste-check" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-ste-check <<'PY'
 old = "            self.problems.append(Problem(self.skip_line, 'html', "
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "            (lambda *a: None)(Problem(self.skip_line, 'html', ", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "            (lambda *a: None)(Problem(self.skip_line, 'html', "
 PY
 expect_fail "the checker misses an inline element that has no end tag" python3 "$WORK/r/test/test-ste-check.py"
 
@@ -1772,9 +1450,7 @@ expect_fail "the checker misses an inline element that has no end tag" python3 "
 # 48a. A skill loses its writing standard check step -> smoke-test must fail.
 # learn has one check step only, so removing it leaves no other call to match.
 fresh
-python3 - "$WORK/r/skills/learn/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/learn/SKILL.md.tmpl <<'PY'
 old = ('**Writing standard check.** Run this command on the export file. This check only shows '
        'problems. Do not change the learnings in the export. Other sessions wrote them, many '
        'before the writing standard.\n\n'
@@ -1785,9 +1461,7 @@ old = ('**Writing standard check.** Run this command on the export file. This ch
        'If the output is `STE_CHECK_UNAVAILABLE` or starts with `STE_CHECK_MISSING:`, do step 5 or step 6 '
        'of "How to use the standard" in the preamble. '
        'If the checker shows problems, show them to the user. Do not change the export file.\n\n')
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 regen
 expect_fail "a skill drops its writing standard check" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1795,29 +1469,21 @@ expect_fail "a skill drops its writing standard check" "$WORK/r/test/smoke-test.
 # 48b. The report template labels a recommendation "Consider" again -> smoke-test
 # must fail. The template is not spliced into a skill, so no regen.
 fresh
-python3 - "$WORK/r/templates/report.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate templates/report.md.tmpl <<'PY'
 old = "**Recommendation:** {{suggestion}}\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "**Consider:** {{suggestion}}\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "**Consider:** {{suggestion}}\n"
 PY
 expect_fail "the report template labels a recommendation Consider" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 48c. course-builder loses its course-content check step but keeps the report check ->
 # smoke-test must fail. A guard that only asks "is the call present" passes here.
 fresh
-python3 - "$WORK/r/skills/course-builder/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-builder/SKILL.md.tmpl <<'PY'
 old = ('```bash\n{{IDSTACK_RESOLVE}}\n'
        'if [ ! -x "$_IDSTACK/scripts/idstack-ste-check" ]; then echo "STE_CHECK_MISSING: $_IDSTACK"; '
        'elif ! command -v python3 >/dev/null 2>&1; then echo "STE_CHECK_UNAVAILABLE"; '
        'else "$_IDSTACK/scripts/idstack-ste-check" ".idstack/course-content"; fi\n```\n')
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 regen
 expect_fail "course-builder drops its course-content check step" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1826,13 +1492,9 @@ expect_fail "course-builder drops its course-content check step" "$WORK/r/test/s
 # The schema default and the needs-analysis step carry the same fixed STE sentence.
 # Changing one copy without the other makes the manifest and the skill disagree.
 fresh
-python3 - "$WORK/r/skills/needs-analysis/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/needs-analysis/SKILL.md.tmpl <<'PY'
 old = "because the evidence does\nnot support them."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "because the evidence does\nnot support it.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "because the evidence does\nnot support it."
 PY
 regen
 expect_fail "the learning_preferences_note copies drift apart" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1842,13 +1504,9 @@ expect_fail "the learning_preferences_note copies drift apart" "$WORK/r/test/smo
 # only the writing-standard check of the suite can catch it.
 # 44a. A semicolon returns to a doctor PROBLEM explanation -> test-doctor must fail.
 fresh
-python3 - "$WORK/r/scripts/idstack-doctor" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-doctor <<'PY'
 old = 'echo "  Claude Code installs plugins through a marketplace manifest."'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'echo "  Claude Code installs plugins through a marketplace manifest;"', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'echo "  Claude Code installs plugins through a marketplace manifest;"'
 PY
 expect_fail "a semicolon in a doctor PROBLEM explanation" "$WORK/r/test/test-doctor.sh"
 
@@ -1856,25 +1514,17 @@ expect_fail "a semicolon in a doctor PROBLEM explanation" "$WORK/r/test/test-doc
 # course-export reads this output. No pin matches the empty-state line, so only
 # the --readiness text check sees it.
 fresh
-python3 - "$WORK/r/scripts/idstack-status" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-status <<'PY'
 old = 'echo "No timeline data. Run the pipeline skills first."'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'echo "No timeline data. You should run the pipeline skills first."', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'echo "No timeline data. You should run the pipeline skills first."'
 PY
 expect_fail "a word-list word in the --readiness text" "$WORK/r/test/test-status.sh"
 
 # 44c. A contraction returns to the closing text of setup -> test-setup must fail.
 fresh
-python3 - "$WORK/r/setup" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate setup <<'PY'
 old = 'echo "  Claude Code reads plugins only when a session starts."'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'echo "  Claude Code doesn\'t read plugins until a session starts."', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'echo "  Claude Code doesn\'t read plugins until a session starts."'
 PY
 expect_fail "a contraction in the setup closing text" "$WORK/r/test/test-setup.sh" "$WORK/r"
 
@@ -1884,25 +1534,17 @@ expect_fail "a contraction in the setup closing text" "$WORK/r/test/test-setup.s
 # 47a. A hand edit makes the generated copy drift by one word -> smoke-test must
 # fail on the stale file.
 fresh
-python3 - "$WORK/r/extension/shared/ste-rules.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/ste-rules.js <<'PY'
 old = '| "utilize" | "use" | |'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '| "utilize" | "employ" | |', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '| "utilize" | "employ" | |'
 PY
 expect_fail "the extension copy of the STE rules drifts" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 47b. The course prompt drops the STE rules -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/prompts.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/prompts.js <<'PY'
 old = 'revised assessment scaffolding."\n  }\n}\n\n${WRITING_STANDARD}`;'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'revised assessment scaffolding."\n  }\n}`;', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'revised assessment scaffolding."\n  }\n}`;'
 PY
 expect_fail "course prompt drops the STE rules" "$WORK/r/test/test-extension.sh"
 
@@ -1911,25 +1553,17 @@ expect_fail "course prompt drops the STE rules" "$WORK/r/test/test-extension.sh"
 # STE checks catch 46a and 46b: every other suite still passes.
 # 46a. The Markdown export labels a recommendation in non-STE text again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/extension/shared/dossier-compiler.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/dossier-compiler.js <<'PY'
 old = "      md += `- **Recommendation:** ${oneLine(f.recommendation || '')}\\n\\n`;\n    });"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "      md += `- **Actionable Recommendation:** ${oneLine(f.recommendation || '')}; consider it before you publish.\\n\\n`;\n    });", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "      md += `- **Actionable Recommendation:** ${oneLine(f.recommendation || '')}; consider it before you publish.\\n\\n`;\n    });"
 PY
 expect_fail "the Markdown export writes non-STE text" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 46b. The side-panel privacy note says "may" again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/extension/sidepanel/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/index.html <<'PY'
 old = "Google can use this content to improve its products."
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Google may use this content to improve its products.", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Google may use this content to improve its products."
 PY
 expect_fail "the side-panel privacy note says may" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1937,13 +1571,9 @@ expect_fail "the side-panel privacy note says may" "$WORK/r/test/smoke-test.sh" 
 # test-extension must fail. test-disclosures checks the extractor only for the pages
 # that the note names, so without its name check the dropped page passes silently.
 fresh
-python3 - "$WORK/r/extension/sidepanel/index.html" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/index.html <<'PY'
 old = "Gradebook, SpeedGrader, People"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "Gradebook, People", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "Gradebook, People"
 PY
 expect_fail "the privacy note drops SpeedGrader" "$WORK/r/test/test-extension.sh"
 
@@ -1951,13 +1581,9 @@ expect_fail "the privacy note drops SpeedGrader" "$WORK/r/test/test-extension.sh
 # smoke-test must fail. The printer also prints the fixed string literals of the
 # side panel and the service worker, so text on a path that it does not run is checked.
 fresh
-python3 - "$WORK/r/extension/sidepanel/sidepanel.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/sidepanel/sidepanel.js <<'PY'
 old = "'idstack reads the assignments...'"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "'Fetching assignments; please wait...'", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "'Fetching assignments; please wait...'"
 PY
 expect_fail "a side-panel loader step writes non-STE text" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1965,13 +1591,9 @@ expect_fail "a side-panel loader step writes non-STE text" "$WORK/r/test/smoke-t
 # smoke-test must fail. Then that Chrome costs the full startup wait and the error
 # does not give its exit code. Two CI failures left no clue in this way.
 fresh
-python3 - "$WORK/r/test/test-rendered-landing.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate test/test-rendered-landing.js <<'PY'
 old = "    chrome.on('exit', (code, signal) => {\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    chrome.on('no-such-event', (code, signal) => {\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    chrome.on('no-such-event', (code, signal) => {\n"
 PY
 expect_fail "the rendered landing test ignores a Chrome that stops at startup" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -1983,13 +1605,9 @@ expect_fail "the rendered landing test ignores a Chrome that stops at startup" "
 # fail. The snippet is the only copy, so every generated chain still matches it
 # and only the substitution checks can see it.
 fresh
-python3 - "$WORK/r/templates/snippets/idstack-resolve.sh" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate templates/snippets/idstack-resolve.sh <<'PY'
 old = '"${CLAUDE_PLUGIN_ROOT}"'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '"${CLAUDE_PLUGIN_ROOT:-}"')
-open(p, 'w', encoding='utf-8').write(s)
+new = '"${CLAUDE_PLUGIN_ROOT:-}"'
 PY
 regen
 expect_fail "the resolve chain gives the plugin root a default again" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1998,16 +1616,12 @@ expect_fail "the resolve chain gives the plugin root a default again" "$WORK/r/t
 # block, as the "for _dir in" copy once drifted into a preamble block unseen ->
 # smoke-test must fail.
 fresh
-python3 - "$WORK/r/templates/preamble.md" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate templates/preamble.md <<'PY'
 old = '# Context recovery: timeline + learnings\n{{IDSTACK_RESOLVE}}\n'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '# Context recovery: timeline + learnings\n_IDSTACK=""\n'
+new = ('# Context recovery: timeline + learnings\n_IDSTACK=""\n'
   'for _dir in "${CLAUDE_PLUGIN_ROOT}" "${IDSTACK_HOME:-}"; do\n'
   '  if [ -n "$_dir" ] && [ -d "$_dir" ]; then _IDSTACK="${_dir%/}"; break; fi\n'
   'done\n')
-open(p, 'w', encoding='utf-8').write(s)
 PY
 regen
 expect_fail "a hand-written resolve chain returns to the preamble" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2016,17 +1630,13 @@ expect_fail "a hand-written resolve chain returns to the preamble" "$WORK/r/test
 # smoke-test must fail. The step still calls the checker, so the count of check
 # steps passes, and only the missing-checker run sees it.
 fresh
-python3 - "$WORK/r/skills/learn/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/learn/SKILL.md.tmpl <<'PY'
 old = ('if [ ! -x "$_IDSTACK/scripts/idstack-ste-check" ]; then echo "STE_CHECK_MISSING: $_IDSTACK"; '
        'elif ! command -v python3 >/dev/null 2>&1; then echo "STE_CHECK_UNAVAILABLE"; '
        'else "$_IDSTACK/scripts/idstack-ste-check" ".idstack/learnings-export.md"; fi')
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'if [ -x "$_IDSTACK/scripts/idstack-ste-check" ] && command -v python3 >/dev/null 2>&1; '
+new = ('if [ -x "$_IDSTACK/scripts/idstack-ste-check" ] && command -v python3 >/dev/null 2>&1; '
                    'then "$_IDSTACK/scripts/idstack-ste-check" ".idstack/learnings-export.md"; '
-                   'else echo "STE_CHECK_UNAVAILABLE"; fi', 1)
-open(p, 'w', encoding='utf-8').write(s)
+                   'else echo "STE_CHECK_UNAVAILABLE"; fi')
 PY
 regen
 expect_fail "a check step folds a missing checker into the python3 token" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2038,28 +1648,18 @@ expect_fail "a check step folds a missing checker into the python3 token" "$WORK
 # only reads the first skill cannot report GUARDED.
 # 52a. needs-analysis reads the report slug from the manifest again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/skills/needs-analysis/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/needs-analysis/SKILL.md.tmpl <<'PY'
 old = "IFS= read -r _PROJECT_NAME <<'IDSTACK_PROJECT_NAME'\n<project name>\nIDSTACK_PROJECT_NAME\n_SLUG="
 new = '''_PROJECT_NAME=$(python3 -c "import json; print(json.load(open('.idstack/project.json')).get('project_name',''))" 2>/dev/null || echo "")\n_SLUG='''
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, new, 1)
-open(p, 'w', encoding='utf-8').write(s)
 PY
 regen
 expect_fail "needs-analysis reads the report slug from the manifest" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 52b. course-import reads the report slug from the manifest again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/skills/course-import/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-import/SKILL.md.tmpl <<'PY'
 old = "IFS= read -r _PROJECT_NAME <<'IDSTACK_PROJECT_NAME'\n<project name>\nIDSTACK_PROJECT_NAME\n_SLUG="
 new = '''_PROJECT_NAME=$(python3 -c "import json; print(json.load(open('.idstack/project.json')).get('project_name',''))" 2>/dev/null || echo "")\n_SLUG='''
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, new, 1)
-open(p, 'w', encoding='utf-8').write(s)
 PY
 regen
 expect_fail "course-import reads the report slug from the manifest" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2070,13 +1670,9 @@ expect_fail "course-import reads the report slug from the manifest" "$WORK/r/tes
 # tier from references.md; each case puts back one wrong form.
 # 53a. needs-analysis cites [CogLoad-19] as T1 again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/skills/needs-analysis/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/needs-analysis/SKILL.md.tmpl <<'PY'
 old = "(expertise reversal effect) [CogLoad-19] [T5].\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(expertise reversal effect) [CogLoad-19] [T1].\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "(expertise reversal effect) [CogLoad-19] [T1].\n"
 PY
 regen
 expect_fail "needs-analysis cites [CogLoad-19] as T1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2084,13 +1680,9 @@ expect_fail "needs-analysis cites [CogLoad-19] as T1" "$WORK/r/test/smoke-test.s
 # 53b. A group of codes with one tier claims T1 for two T5 papers -> smoke-test
 # must fail. Each code in the group must be at the tier of the group.
 fresh
-python3 - "$WORK/r/skills/course-builder/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-builder/SKILL.md.tmpl <<'PY'
 old = "**Novice learners** [CogLoad-4] [CogLoad-19] [T5]:\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "**Novice learners** [CogLoad-4] [CogLoad-19] [T1]:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "**Novice learners** [CogLoad-4] [CogLoad-19] [T1]:\n"
 PY
 regen
 expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2099,13 +1691,9 @@ expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smok
 # must fail. The checker refuses this form, because the order of the tiers does
 # not show which tier belongs to which code.
 fresh
-python3 - "$WORK/r/skills/course-builder/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-builder/SKILL.md.tmpl <<'PY'
 old = "**Segmenting and spacing** [Multimedia-6] [T5] [CogLoad-6] [T2]:\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "**Segmenting and spacing** [Multimedia-6] [CogLoad-6] [T2] [T5]:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "**Segmenting and spacing** [Multimedia-6] [CogLoad-6] [T2] [T5]:\n"
 PY
 regen
 expect_fail "course-builder gives two codes two tiers in one group" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2114,15 +1702,11 @@ expect_fail "course-builder gives two codes two tiers in one group" "$WORK/r/tes
 # 54a. needs-analysis only warns about an unreplaced course title again -> smoke-test
 # must fail. A warning alone left an empty exports/project-name/ folder.
 fresh
-python3 - "$WORK/r/skills/needs-analysis/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/needs-analysis/SKILL.md.tmpl <<'PY'
 old = ('[ "$_SLUG" = "project-name" ] && { echo "PROJECT_NAME_NOT_SET: replace <project name> '
        'with the course title and run this command again."; exit 1; }\n')
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '[ "$_SLUG" = "project-name" ] && echo "PROJECT_NAME_NOT_SET: replace <project name> '
-                   'with the course title and run this command again."\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ('[ "$_SLUG" = "project-name" ] && echo "PROJECT_NAME_NOT_SET: replace <project name> '
+                   'with the course title and run this command again."\n')
 PY
 regen
 expect_fail "needs-analysis makes a folder for an unreplaced course title" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2130,15 +1714,11 @@ expect_fail "needs-analysis makes a folder for an unreplaced course title" "$WOR
 # 54b. course-import only warns about an unreplaced course title again -> smoke-test
 # must fail. Each skill has its own case, as in 52a-52b.
 fresh
-python3 - "$WORK/r/skills/course-import/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-import/SKILL.md.tmpl <<'PY'
 old = ('[ "$_SLUG" = "project-name" ] && { echo "PROJECT_NAME_NOT_SET: replace <project name> '
        'with the course title and run this command again."; exit 1; }\n')
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '[ "$_SLUG" = "project-name" ] && echo "PROJECT_NAME_NOT_SET: replace <project name> '
-                   'with the course title and run this command again."\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ('[ "$_SLUG" = "project-name" ] && echo "PROJECT_NAME_NOT_SET: replace <project name> '
+                   'with the course title and run this command again."\n')
 PY
 regen
 expect_fail "course-import makes a folder for an unreplaced course title" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2148,13 +1728,9 @@ expect_fail "course-import makes a folder for an unreplaced course title" "$WORK
 # citation that a line break splits, gets no check. The parser is in
 # scripts/lib/citations.py, which the checker and scripts/idstack-report-section share.
 fresh
-python3 - "$WORK/r/scripts/lib/citations.py" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/lib/citations.py <<'PY'
 old = 'SEP = r"[^\\S\\n]*(?:,[^\\S\\n]*)?(?:\\n[^\\S\\n]*)?"\n'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, 'SEP = r"[^\\S\\n]*"\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'SEP = r"[^\\S\\n]*"\n'
 PY
 expect_fail "the citation-tier checker misses commas and line breaks" python3 "$WORK/r/test/test-citation-tiers.py"
 
@@ -2162,13 +1738,9 @@ expect_fail "the citation-tier checker misses commas and line breaks" python3 "$
 # smoke-test must fail. Then output that Chrome's helpers write after the main
 # process exits is lost from the message.
 fresh
-python3 - "$WORK/r/test/test-rendered-landing.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate test/test-rendered-landing.js <<'PY'
 old = "      if (chrome.stderr.readableEnded) return fail();\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "      return fail();\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "      return fail();\n"
 PY
 expect_fail "the rendered landing test loses output that Chrome writes after it exits" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -2209,26 +1781,18 @@ shell_mutation "a skill description loses its Use-when trigger" \
 # 55a. course-builder's merge call loses --create again, as when it ran a bare
 # migrate that made nothing -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/skills/course-builder/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/course-builder/SKILL.md.tmpl <<'PY'
 old = 'idstack-manifest-merge" --create --section course_content'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, 'idstack-manifest-merge" --section course_content', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = 'idstack-manifest-merge" --section course_content'
 PY
 regen
 expect_fail "a skill merges without --create again" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 55b. The merge tool ignores --create -> test-manifest-merge must fail.
 fresh
-python3 - "$WORK/r/scripts/idstack-manifest-merge" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-manifest-merge <<'PY'
 old = '    if args.create and not os.path.isfile(args.manifest):\n'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '    if False:\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '    if False:\n'
 PY
 expect_fail "the merge tool ignores --create" "$WORK/r/test/test-manifest-merge.sh"
 
@@ -2252,14 +1816,10 @@ expect_fail "the merge tool makes the manifest before it checks the payloads" "$
 # with their own code once, and the copies disagreed on the fallback.
 # 56a. A skill reads project_name with inline Python again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/skills/red-team/SKILL.md.tmpl" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate skills/red-team/SKILL.md.tmpl <<'PY'
 old = '_SLUG=$("$_IDSTACK/scripts/idstack-slugify" --from-manifest 2>/dev/null || echo "untitled-course")'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '_PROJECT_NAME=$(python3 -c "import json; print(json.load(open(\'.idstack/project.json\')).get(\'project_name\',\'\'))")\n'
-  '_SLUG=$("$_IDSTACK/scripts/idstack-slugify" "$_PROJECT_NAME" 2>/dev/null || echo "untitled-course")', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ('_PROJECT_NAME=$(python3 -c "import json; print(json.load(open(\'.idstack/project.json\')).get(\'project_name\',\'\'))")\n'
+  '_SLUG=$("$_IDSTACK/scripts/idstack-slugify" "$_PROJECT_NAME" 2>/dev/null || echo "untitled-course")')
 PY
 regen
 expect_fail "a skill reads project_name with inline Python again" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2267,13 +1827,9 @@ expect_fail "a skill reads project_name with inline Python again" "$WORK/r/test/
 # 56b. slugify --from-manifest drops the needs_analysis.project_name fallback,
 # so skills and the dashboard disagree again -> smoke-test must fail.
 fresh
-python3 - "$WORK/r/scripts/idstack-slugify" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-slugify <<'PY'
 old = ' or (d.get("needs_analysis") or {}).get("project_name")'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 expect_fail "slugify --from-manifest drops the needs_analysis fallback" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -2313,13 +1869,9 @@ expect_fail "migrate prints the unmigrated manifest without python3" "$WORK/r/te
 # and earlier kept -> test-extension must fail. Without it, PRIVACY.md's "keeps
 # no audit history" is false for every upgraded install.
 fresh
-python3 - "$WORK/r/extension/background/service-worker.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/background/service-worker.js <<'PY'
 old = "    chrome.storage.local.remove('auditHistory').catch((err) => console.error(err));\n"
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ''
 PY
 expect_fail "an update keeps the old audit history" "$WORK/r/test/test-extension.sh"
 
@@ -2327,13 +1879,9 @@ expect_fail "an update keeps the old audit history" "$WORK/r/test/test-extension
 # it instead, so a mode-600 log comes back 644 -> integration-test must fail.
 # PR #35 shipped exactly this.
 fresh
-python3 - "$WORK/r/scripts/idstack-learnings" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-learnings <<'PY'
 old = '        shutil.copymode(real, tmp_path)\n'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '        os.chmod(tmp_path, 0o644)\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '        os.chmod(tmp_path, 0o644)\n'
 PY
 expect_fail "learnings delete drops the file mode" "$WORK/r/test/integration-test.sh"
 
@@ -2341,26 +1889,18 @@ expect_fail "learnings delete drops the file mode" "$WORK/r/test/integration-tes
 # test-doctor must fail. A python.org python3 on a Mac with no Command Line
 # Tools would then be told to install the developer tools every time.
 fresh
-python3 - "$WORK/r/scripts/idstack-doctor" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-doctor <<'PY'
 old = '  if command -v python3 >/dev/null 2>&1 && python3 -c'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '  if [ "$(uname -s 2>/dev/null)" = "Darwin" ] && ! xcode-select -p >/dev/null 2>&1; then echo "PYTHON_STUB"; exit 1; fi\n' + old, 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '  if [ "$(uname -s 2>/dev/null)" = "Darwin" ] && ! xcode-select -p >/dev/null 2>&1; then echo "PYTHON_STUB"; exit 1; fi\n' + old
 PY
 expect_fail "doctor --quick reports the stub before it tries python3" "$WORK/r/test/test-doctor.sh"
 
 # 61b. doctor --quick stops telling the stub apart from an old python3 ->
 # test-doctor must fail.
 fresh
-python3 - "$WORK/r/scripts/idstack-doctor" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-doctor <<'PY'
 old = '    echo "PYTHON_STUB"\n'
-assert s.count(old) == 1, 'anchor count %d' % s.count(old)
-s = s.replace(old, '    echo "PYTHON_OLD"\n', 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = '    echo "PYTHON_OLD"\n'
 PY
 expect_fail "doctor --quick no longer reports the macOS stub" "$WORK/r/test/test-doctor.sh"
 
@@ -2416,39 +1956,27 @@ shell_mutation "start no longer refuses a Claude app scratch workspace" \
 # 62a. The helper stops comparing a tier with evidence/references.md ->
 # test-report-section must fail. A row could then claim T1 for a T5 paper.
 fresh
-python3 - "$WORK/r/scripts/lib/citations.py" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/lib/citations.py <<'PY'
 old = "            elif refs[code] != tier:\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "            elif False:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "            elif False:\n"
 PY
 expect_fail "the report helper skips the tier comparison" python3 "$WORK/r/test/test-report-section.py"
 
 # 62b. The helper accepts a row with an empty Justification -> test-report-section
 # must fail. Each row must tell why it is correct for the course.
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "            if not row[-2].strip(' -'):\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "            if False:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "            if False:\n"
 PY
 expect_fail "the report helper accepts an empty Justification" python3 "$WORK/r/test/test-report-section.py"
 
 # 62c. append drops the footer when it replaces a section -> test-report-section
 # must fail. A second Step Review of one section would delete the footer.
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "                sections[index] = (heading, section_lines)\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, old + "                footer = []\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = old + "                footer = []\n"
 PY
 expect_fail "report append drops the footer on replace" python3 "$WORK/r/test/test-report-section.py"
 
@@ -2490,26 +2018,18 @@ shell_mutation "a skill init line loses its REPORT_SECTION_MISSING guard" \
 # 62h. approve does not remove the draft mark -> test-report-section must fail.
 # The report would then show an approved section as a draft.
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "    lines, _ = drop_marks(lines, DRAFT_LINE)\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "report approve keeps the draft mark" python3 "$WORK/r/test/test-report-section.py"
 
 # 62i. finish accepts a draft section -> test-report-section must fail. A
 # section that the user did not approve would go into a complete report.
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "    if empty or drafts:\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "    if empty:\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "    if empty:\n"
 PY
 expect_fail "report finish accepts a draft section" python3 "$WORK/r/test/test-report-section.py"
 
@@ -2522,13 +2042,9 @@ shell_mutation "the preamble lets the model show the table in the chat" \
 # The draft must stay until approve: if the user asks for a change, the model
 # edits the draft and appends it again.
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "    write_atomic(report, render(head, sections, footer))\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, old + "    os.remove(draft)\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = old + "    os.remove(draft)\n"
 PY
 expect_fail "report append deletes the draft file" python3 "$WORK/r/test/test-report-section.py"
 
@@ -2536,13 +2052,9 @@ expect_fail "report append deletes the draft file" python3 "$WORK/r/test/test-re
 # must fail. A skill that stopped early could then never finish a report that
 # has a score section (accessibility-review, course-quality-review, red-team).
 fresh
-python3 - "$WORK/r/scripts/idstack-report-section" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate scripts/idstack-report-section <<'PY'
 old = "                lines[i] = STOPPED_TEXT\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "                pass\n", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "                pass\n"
 PY
 expect_fail "finish --stopped leaves the reserved placeholder" python3 "$WORK/r/test/test-report-section.py"
 
@@ -2582,99 +2094,67 @@ shell_mutation "the Step Review question loses its option descriptions" \
 # 65a. A red-team section with no critical count counts as 0 again -> test-status
 # must fail. The export gate then said READY for an audit with no count.
 fresh
-python3 - "$WORK/r/scripts/idstack-status" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate scripts/idstack-status <<'PY'
 old = "(red_team.get('findings_summary') or {}).get('critical')\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(red_team.get('findings_summary') or {}).get('critical', 0)\n", 1)
-open(p, 'w').write(s)
+new = "(red_team.get('findings_summary') or {}).get('critical', 0)\n"
 PY
 expect_fail "red-team missing critical count passes the gate as 0" "$WORK/r/test/test-status.sh"
 
 # 65b. The extension reads Classic Quizzes pages that show student answers again
 # -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = r"|quizzes\/\d+\/(?:history|submissions|moderate|managed_quiz_data|submission_versions|submission_html)"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "quiz answer pages not blocked" "$WORK/r/test/test-extension.sh"
 
 # 66a. Setup exits 0 with the banner when `claude` is missing -> test-setup must fail.
 fresh
-python3 - "$WORK/r/setup" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate setup <<'PY'
 old = '--scope $CLAUDE_SCOPE" >&2\n  exit 1\nfi'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '--scope $CLAUDE_SCOPE" >&2\nfi', 1)
-open(p, 'w').write(s)
+new = '--scope $CLAUDE_SCOPE" >&2\nfi'
 PY
 expect_fail "setup exits 0 when claude is missing" "$WORK/r/test/test-setup.sh" "$WORK/r"
 
 # 66b. Setup skips the python3 check -> test-setup must fail.
 fresh
-python3 - "$WORK/r/setup" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p).read()
+mutate setup <<'PY'
 old = '_py=$("$IDSTACK_DIR/scripts/idstack-doctor" --quick) ||'
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, '_py=$("$IDSTACK_DIR/scripts/idstack-doctor" --quick) || true ||', 1)
-open(p, 'w').write(s)
+new = '_py=$("$IDSTACK_DIR/scripts/idstack-doctor" --quick) || true ||'
 PY
 expect_fail "setup ignores a bad python3" "$WORK/r/test/test-setup.sh" "$WORK/r"
 
 # 69a. The API key goes back to chrome.storage.sync -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/storage.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/storage.js <<'PY'
 old = "await area('local', 'set', settings);"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "await area('sync', 'set', settings);", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "await area('sync', 'set', settings);"
 PY
 expect_fail "API key saved in chrome.storage.sync" "$WORK/r/test/test-extension.sh"
 
 # 69b. The migration leaves the old key in sync -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/shared/storage.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/shared/storage.js <<'PY'
 old = "    await area('sync', 'remove', 'apiKey');\n"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = ""
 PY
 expect_fail "old API key not deleted from sync" "$WORK/r/test/test-extension.sh"
 
 # 69c. Only the named pages under an assignment are refused again, so New Quizzes taking,
 # observing and exports are read -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = r"(?!(?:edit|build)\/?(?:[?#]|$))[^/?#][^?#]*"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(?:submissions|anonymous_submissions|moderate|moderation|reporting)", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "(?:submissions|anonymous_submissions|moderate|moderation|reporting)"
 PY
 expect_fail "New Quizzes student pages not blocked" "$WORK/r/test/test-extension.sh"
 
 # 69d. The New Quizzes host (quiz-lti) is read again -> test-extension must fail.
 fresh
-python3 - "$WORK/r/extension/content/extractor.js" <<'PY'
-import sys
-p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+mutate extension/content/extractor.js <<'PY'
 old = r"(?:[^/?#]*quiz-lti|"
-assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-s = s.replace(old, "(?:", 1)
-open(p, 'w', encoding='utf-8').write(s)
+new = "(?:"
 PY
 expect_fail "New Quizzes host not blocked" "$WORK/r/test/test-extension.sh"
 
