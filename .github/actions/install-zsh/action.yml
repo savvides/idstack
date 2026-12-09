@@ -1,0 +1,17 @@
+name: Install zsh
+description: >
+  Install zsh on a Linux runner. Skill bash blocks run in the user's shell, which
+  is zsh on macOS, and test/test-skill-shell-zsh.sh (run by smoke-test) needs zsh
+  on Linux too. On any other runner it does nothing.
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q && sudo apt-get install -y -q zsh && exit 0
+        # The apt index once listed only packages.microsoft.com (#234). Add the
+        # Ubuntu archive for this runner's release, then try once more.
+        . /etc/os-release
+        echo "deb http://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" | sudo tee /etc/apt/sources.list.d/idstack-ubuntu.list
+        sudo apt-get update -q && sudo apt-get install -y -q zsh
