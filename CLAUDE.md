@@ -84,16 +84,16 @@ python3 test/check-doc-accuracy.py .   # Verifies version strings, the schema ve
                                   # Run a frozen copy (cp test/mutation-test.sh "$S/m.sh"; bash "$S/m.sh" "$(pwd -P)"):
                                   # bash reads the script as it runs, so editing it mid-run breaks the run
                                   # A case whose anchor text no longer matches prints ERROR, and no result counts until
-                                  # it is fixed. When you rename or move text, grep this file for it and update the anchor
+                                  # it is fixed (--anchors-only prints STALE for each one and goes on).
+                                  # When you rename or move text, grep this file for it and update the anchor
                                   # A smoke grep -qF that guards a case must match text found only at the mutated site,
                                   # or the case reports NOT-GUARDED. Before you number a new case, grep '^# <id>\.': IDs are unique
-                                  # To run only cases from N on (header, baseline and no-op control included):
-                                  # { sed '/^# 1\. /,$d' test/mutation-test.sh;
-                                  #   awk '/^shell_mutation\(\) \{/,/^}/' test/mutation-test.sh;
-                                  #   sed -n '/^# 61a\./,$p' test/mutation-test.sh; } > "$f" && bash "$f" "$(pwd -P)"
-                                  # To check only that every anchor still matches (~30 s): run a copy in which
-                                  # expect_fail records STALE instead of running the suites, with the baseline
-                                  # smoke run and the case-0 no-op control turned off
+                                  # To run only cases from <id> on (the header, both baselines and the no-op control
+                                  # still run): test/mutation-test.sh --from 61a. <id> is the id that starts one case
+                                  # comment, as in "# 61a. "; a range comment such as "# 63a-63f." has no id of its own
+                                  # To check only that every anchor still matches: test/mutation-test.sh --anchors-only
+                                  # (runs no suite and no baseline; each case prints ANCHOR-OK or STALE; about 5 min).
+                                  # The two options combine: --from 76a --anchors-only
 ```
 
 The counts in the comments above are kept by hand. After you add or remove a check, update them from a real run.
