@@ -92,7 +92,7 @@ python3 test/check-doc-accuracy.py .   # Verifies version strings, the schema ve
                                   # still run): test/mutation-test.sh --from 61a. <id> is the id that starts one case
                                   # comment, as in "# 61a. "; a range comment such as "# 63a-63f." has no id of its own
                                   # To check only that every anchor still matches: test/mutation-test.sh --anchors-only
-                                  # (runs no suite and no baseline; each case prints ANCHOR-OK or STALE; about 5 min).
+                                  # (runs no suite and no baseline; each case prints ANCHOR-OK or STALE; a few minutes).
                                   # The two options combine: --from 76a --anchors-only
 ```
 

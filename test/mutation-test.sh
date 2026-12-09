@@ -16,15 +16,17 @@
 #   --from <id>      Run only the cases from the one whose comment starts "# <id>. "
 #                    on. The header, both baselines and the no-op control still run.
 #   --anchors-only   Run no suite. Each case checks that its mutation changes the
-#                    copy and prints STALE when it does not. Takes about 30 s. Use
-#                    it after you rename text that a case quotes.
+#                    copy and prints STALE when it does not. Takes a few minutes:
+#                    each case copies the repo. Use it after you rename text that
+#                    a case quotes.
 set -u
-FROM=""; ANCHORS_ONLY=0; SRC=""
+FROM=""; FROM_SET=0; ANCHORS_ONLY=0; SRC=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --from)
       [ $# -ge 2 ] || { echo "mutation-test: give a case id after --from." >&2; exit 2; }
-      FROM="$2"; shift 2 ;;
+      [ "$FROM_SET" = 0 ] || { echo "mutation-test: give --from one time only." >&2; exit 2; }
+      FROM="$2"; FROM_SET=1; shift 2 ;;
     --anchors-only) ANCHORS_ONLY=1; shift ;;
     -*) echo "mutation-test: unknown option: $1" >&2; exit 2 ;;
     *) SRC="$1"; shift ;;
@@ -35,7 +37,7 @@ SRC="${SRC:-$(cd "$(dirname "$0")/.." && pwd -P)}"
 # --from: run a copy of this file that has the header, then the cases from <id>
 # on. The helpers are in the header, so this works for every case. The copy gets
 # the repo path, so the default path does not come from the copy's own folder.
-if [ -n "$FROM" ]; then
+if [ "$FROM_SET" = 1 ]; then
   case "$FROM" in
     ''|*[!0-9a-z]*) echo "mutation-test: a case id has digits, then letters, as in 61a." >&2; exit 2 ;;
   esac
@@ -44,11 +46,11 @@ if [ -n "$FROM" ]; then
     exit 2
   fi
   PART=$(mktemp "${TMPDIR:-/tmp}/idstack-mutation.XXXXXX")
+  trap 'rm -f "$PART"' EXIT
   { sed '/^# 1\. /,$d' "$0"; sed -n "/^# ${FROM}\. /,\$p" "$0"; } > "$PART"
   rc=0
   if [ "$ANCHORS_ONLY" = 1 ]; then bash "$PART" --anchors-only "$SRC" || rc=$?
   else bash "$PART" "$SRC" || rc=$?; fi
-  rm -f "$PART"
   exit "$rc"
 fi
 
@@ -133,7 +135,7 @@ regen() {
 }
 
 # mutate edits the copy in $WORK/r and does nothing else: a case calls fresh,
-# then mutate (once or more), then regen if it needs it, then expect_fail. The
+# then mutate (exactly once), then regen if it needs it, then expect_fail. The
 # python on stdin sets `old` (the text to replace) and `new` (what replaces it).
 # It must match exactly once. A snippet that needs more than that stays a
 # hand-written python block in its case.
@@ -145,7 +147,9 @@ ns = {}
 exec(sys.argv[2], ns)
 old, new = ns["old"], ns["new"]
 s = open(p, encoding="utf-8").read()
-assert s.count(old) == 1, "anchor count %d: %r" % (s.count(old), old)
+n = s.count(old)
+if n != 1:
+    sys.exit("anchor count %d: %r" % (n, old))
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 ' "$WORK/r/$1" "$(cat)"
 }
