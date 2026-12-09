@@ -135,7 +135,7 @@ regen() {
 }
 
 # mutate edits the copy in $WORK/r and does nothing else: a case calls fresh,
-# then mutate (once or more), then regen if it needs it, then expect_fail. The
+# then mutate (exactly once), then regen if it needs it, then expect_fail. The
 # python on stdin sets `old` (the text to replace) and `new` (what replaces it).
 # It must match exactly once. A snippet that needs more than that stays a
 # hand-written python block in its case.
@@ -147,7 +147,9 @@ ns = {}
 exec(sys.argv[2], ns)
 old, new = ns["old"], ns["new"]
 s = open(p, encoding="utf-8").read()
-assert s.count(old) == 1, "anchor count %d: %r" % (s.count(old), old)
+n = s.count(old)
+if n != 1:
+    sys.exit("anchor count %d: %r" % (n, old))
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 ' "$WORK/r/$1" "$(cat)"
 }
