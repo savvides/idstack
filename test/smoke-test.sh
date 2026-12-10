@@ -75,9 +75,9 @@ done
 # helper `assert`, and one swallowed failure output entirely, so CI reported a
 # bare FAIL with no diagnostics. A local `PASS=0` is how that regrows.
 check "test-helper.sh exists" "[ -f '$IDSTACK_DIR/test/test-helper.sh' ]"
-for suite in smoke-test integration-test test-manifest-merge \
-             test-plugin-status test-preamble-python test-setup test-doctor test-status \
-             test-skill-shell-zsh; do
+for suite_file in "$IDSTACK_DIR"/test/smoke-test.sh "$IDSTACK_DIR"/test/integration-test.sh "$IDSTACK_DIR"/test/test-*.sh; do
+  suite=$(basename "$suite_file" .sh)
+  case "$suite" in test-helper|test-extension) continue ;; esac
   check "test/$suite.sh sources the shared helper" \
     "grep -q 'test-helper.sh' '$IDSTACK_DIR/test/$suite.sh'"
   check "test/$suite.sh defines no local counters" \
@@ -314,7 +314,7 @@ done
 # preceded by a path character, so `.idstack/exports/<slug>/red-team.md`
 # stays legal, and it can't match `/idstack:<skill>` because the skill name
 # there does not follow the slash.
-BARE_SLASH_RE='(^|[[:space:]"(`])/(needs-analysis|learning-objectives|assessment-design|course-builder|course-quality-review|accessibility-review|red-team|course-export|course-import|pipeline|learn|start|quick-check|storyboard|question-bank|evaluation-plan)\b'
+BARE_SLASH_RE='(^|[[:space:]"(`])/('"$(printf '%s' "$SKILLS" | tr ' ' '|')"')\b'
 for skill in $SKILLS; do
   check "$skill SKILL.md.tmpl (frontmatter and body) free of bare /skill refs" "! grep -qE '$BARE_SLASH_RE' '$IDSTACK_DIR/skills/$skill/SKILL.md.tmpl'"
   check "$skill description says when to use it" \
@@ -429,38 +429,26 @@ done
 # Manifest-merge tool must exist and be executable, and its unit tests must pass.
 check "scripts/idstack-manifest-merge exists" "[ -f '$IDSTACK_DIR/scripts/idstack-manifest-merge' ]"
 check "scripts/idstack-manifest-merge is executable" "[ -x '$IDSTACK_DIR/scripts/idstack-manifest-merge' ]"
-if [ -x "$IDSTACK_DIR/test/test-manifest-merge.sh" ]; then
-  check "manifest-merge unit tests pass" "'$IDSTACK_DIR/test/test-manifest-merge.sh'"
-fi
+check "manifest-merge unit tests pass" "'$IDSTACK_DIR/test/test-manifest-merge.sh'"
 
 # `claude plugin list` parsing, extracted to scripts/lib/ so it is testable.
 # A fixed-size window here once reported a disabled idstack as enabled.
 check "scripts/lib/plugin-status.sh exists" "[ -f '$IDSTACK_DIR/scripts/lib/plugin-status.sh' ]"
 check "idstack-doctor sources the shared plugin-status parser" "grep -q 'lib/plugin-status.sh' '$IDSTACK_DIR/scripts/idstack-doctor'"
 check "idstack-doctor no longer uses a fixed -A4 window" "! grep -q 'grep -A4' '$IDSTACK_DIR/scripts/idstack-doctor'"
-if [ -x "$IDSTACK_DIR/test/test-plugin-status.sh" ]; then
-  check "plugin-status unit tests pass" "'$IDSTACK_DIR/test/test-plugin-status.sh'"
-fi
+check "plugin-status unit tests pass" "'$IDSTACK_DIR/test/test-plugin-status.sh'"
 # Run here because neither test.yml nor release.yml starts this suite as a
 # step of its own: both start smoke-test.sh, so without this hook doctor's
 # branches would go unverified in CI and at release.
-if [ -x "$IDSTACK_DIR/test/test-doctor.sh" ]; then
-  check "doctor behavioral tests pass" "'$IDSTACK_DIR/test/test-doctor.sh'"
-fi
+check "doctor behavioral tests pass" "'$IDSTACK_DIR/test/test-doctor.sh'"
 # Skill blocks run in zsh for most macOS users; same reasoning as doctor above.
-if [ -x "$IDSTACK_DIR/test/test-skill-shell-zsh.sh" ]; then
-  check "skill bash blocks work in bash and zsh" "'$IDSTACK_DIR/test/test-skill-shell-zsh.sh'"
-fi
+check "skill bash blocks work in bash and zsh" "'$IDSTACK_DIR/test/test-skill-shell-zsh.sh'"
 # --readiness is the pre-export gate; same reasoning as doctor above.
-if [ -x "$IDSTACK_DIR/test/test-status.sh" ]; then
-  check "idstack-status behavioral tests pass" "'$IDSTACK_DIR/test/test-status.sh'"
-fi
+check "idstack-status behavioral tests pass" "'$IDSTACK_DIR/test/test-status.sh'"
 
 # The ASD-STE100 checker. Skills run it on each file they write, so a false
 # positive costs the user up to three checker runs (two rewrite passes) on every run.
-if command -v python3 &>/dev/null; then
-  check "ste checker unit tests pass" "python3 '$IDSTACK_DIR/test/test-ste-check.py'"
-fi
+check "ste checker unit tests pass" "python3 '$IDSTACK_DIR/test/test-ste-check.py'"
 # Each skill runs the checker on the files it writes for a person. The match is
 # the bash call itself, not the prose around it, so a step that loses its
 # command fails here even when the text that names the check stays.
@@ -484,15 +472,11 @@ rm -rf "$STE_NOCHK"
 # The Step Review. After each step, scripts/idstack-report-section adds the output
 # to the report file as a draft section with a table. The user reads it there
 # and approves it, and `approve` removes the draft mark.
-if command -v python3 &>/dev/null; then
-  check "report-section unit tests pass" "python3 '$IDSTACK_DIR/test/test-report-section.py'"
-fi
+check "report-section unit tests pass" "python3 '$IDSTACK_DIR/test/test-report-section.py'"
 
 # Canvas sync dry run (#132): read-only. The suite fails if the script gets a
 # write method or curl data flag, or puts the token in an argument.
-if command -v python3 &>/dev/null; then
-  check "canvas-diff unit tests pass" "python3 '$IDSTACK_DIR/test/test-canvas-diff.py'"
-fi
+check "canvas-diff unit tests pass" "python3 '$IDSTACK_DIR/test/test-canvas-diff.py'"
 check "preamble has the Step Review section" "grep -q '^## Preamble: Step Review' '$IDSTACK_DIR/templates/preamble.md'"
 # The concise setting once told skills to drop citations. Each table row now
 # needs its citation, so that text must not come back.
@@ -603,9 +587,7 @@ fi
 
 # ./setup is what a new user runs first; it is exercised against a repo copy
 # with a fake $HOME and a stub `claude`, never the real install.
-if [ -x "$IDSTACK_DIR/test/test-setup.sh" ]; then
-  check "setup behavioral tests pass" "'$IDSTACK_DIR/test/test-setup.sh' '$IDSTACK_DIR'"
-fi
+check "setup behavioral tests pass" "'$IDSTACK_DIR/test/test-setup.sh' '$IDSTACK_DIR'"
 
 # The node-dependent suites. Guarded on node, not on the files' exec bits — those are tracked
 # at 100755 so they never vary, while node is the part that can actually be absent. CI installs it
@@ -680,9 +662,7 @@ check "every generated SKILL.md supports CLAUDE_PLUGIN_ROOT" "! grep -L 'CLAUDE_
 # Python must run on the oldest supported interpreter (macOS system python3 is
 # 3.9) — a SyntaxError there dies silently behind `2>/dev/null || true` in every
 # generated skill. (The Preferences block's inline python3 -c is not run here.)
-if [ -x "$IDSTACK_DIR/test/test-preamble-python.sh" ]; then
-  check "preamble embedded-python tests pass" "'$IDSTACK_DIR/test/test-preamble-python.sh'"
-fi
+check "preamble embedded-python tests pass" "'$IDSTACK_DIR/test/test-preamble-python.sh'"
 
 # Migration tests. One tempdir root cleaned by trap; every cp + migrate runs
 # inside a check so a migrate failure records a FAIL instead of killing the
