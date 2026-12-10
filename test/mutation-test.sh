@@ -159,8 +159,11 @@ open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 # the suite that must fail. A mutation of a SKILL.md.tmpl or of a spliced template
 # needs the regeneration; the other cases need it only to keep the copy current.
 # A missing anchor leaves the copy unchanged, and expect_fail then stops the run.
-# shell_mutation replaces the first match and runs all of smoke-test.
-shell_mutation() { # <name> <file> <old> <new>
+# shell_mutation replaces the first match and runs all of smoke-test, or only
+# <suite> (a file in test/) when a case names one. Name a suite only for a case
+# that this suite alone fails: smoke-test takes several minutes and
+# test-skill-shell-zsh.sh about one.
+shell_mutation() { # <name> <file> <old> <new> [<suite>]
   fresh
   python3 - "$WORK/r/$2" "$3" "$4" <<'PY'
 import sys
@@ -170,7 +173,10 @@ assert s.count(old) >= 1, 'anchor missing: %r' % old
 open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
 PY
   regen
-  expect_fail "$1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
+  case "${5:-smoke-test.sh}" in
+    smoke-test.sh) expect_fail "$1" "$WORK/r/test/smoke-test.sh" "$WORK/r" ;;
+    *) expect_fail "$1" "$WORK/r/test/$5" ;;
+  esac
 }
 # suite_mutation replaces every match and runs the named suite (<suite> is a file
 # in test/; a .py file runs under python3).
@@ -1755,7 +1761,7 @@ expect_fail "the rendered landing test loses output that Chrome writes after it 
 shell_mutation "GNU-only head -n -1 returns to the Canvas push" \
   skills/course-export/SKILL.md.tmpl "BODY=\$(printf '%s\\n' \"\$RESPONSE\" | sed '\$d')" 'BODY=$(printf '"'"'%s\n'"'"' "$RESPONSE" | head -n -1)'
 shell_mutation "the SCO loop word-splits an unquoted variable again" \
-  skills/course-import/SKILL.md.tmpl "printf '%s\\n' \"\$SCO_HREFS\" | while IFS= read -r sco_href; do" 'for sco_href in $SCO_HREFS; do'
+  skills/course-import/SKILL.md.tmpl "printf '%s\\n' \"\$SCO_HREFS\" | while IFS= read -r sco_href; do" 'for sco_href in $SCO_HREFS; do' test-skill-shell-zsh.sh
 # A cartridge symlink can make the manifest read print any local file. Guarded
 # only where unzip restores symlinks (Info-ZIP on Linux, as in the CI job).
 shell_mutation "course-import keeps the symlinks in an extracted cartridge" \
@@ -1766,7 +1772,7 @@ shell_mutation "the manifest-merge example writes a /tmp payload again" \
   templates/manifest-schema.md "--payload - <<'PAYLOAD'" "--payload /tmp/payload.json <<'PAYLOAD'"
 shell_mutation "a Canvas block forgets to load canvas.env" \
   skills/course-import/SKILL.md.tmpl ". ./.idstack/canvas.env || { echo \"CANVAS_ENV_MISSING\"; exit 1; }
-printf 'header = \"Authorization: Bearer %s\"" "printf 'header = \"Authorization: Bearer %s\""
+printf 'header = \"Authorization: Bearer %s\"" "printf 'header = \"Authorization: Bearer %s\"" test-skill-shell-zsh.sh
 shell_mutation "a report block stops printing the plugin template path" \
   skills/needs-analysis/SKILL.md.tmpl 'echo "Report template: $_IDSTACK/templates/report.md.tmpl"
 ' ''
@@ -1912,7 +1918,7 @@ expect_fail "doctor --quick no longer reports the macOS stub" "$WORK/r/test/test
 # must fail. The desktop user then has no link to click.
 shell_mutation "a report block stops printing its relative report path" \
   skills/learning-objectives/SKILL.md.tmpl 'echo "Report path: $_REPORT_PATH"
-' ''
+' '' test-skill-shell-zsh.sh
 
 # 61d. A closing message sends the user to a web browser again -> smoke-test
 # must fail. That text names a relative path, and the model follows it over
@@ -1924,7 +1930,7 @@ shell_mutation "a closing message tells the user to open the report in a web bro
 # (through test-skill-shell-zsh). A desktop session starts in the home folder,
 # and the next skill would write .idstack/ there.
 shell_mutation "start no longer refuses the home folder" \
-  skills/start/SKILL.md.tmpl '/|"$_HOME_DIR"|"$_HOME_DIR/Documents"' '/|"$_HOME_DIR/Documents"'
+  skills/start/SKILL.md.tmpl '/|"$_HOME_DIR"|"$_HOME_DIR/Documents"' '/|"$_HOME_DIR/Documents"' test-skill-shell-zsh.sh
 
 # 61f. /idstack:start's no-write rule outlives the handoff again -> smoke-test
 # must fail. The child skill would then not save its manifest or report.
@@ -1951,7 +1957,7 @@ shell_mutation "the Report Links example uses an angle-bracket link again" \
 # in a temporary folder, and the next skill would write .idstack/ there.
 shell_mutation "start no longer refuses a Claude app scratch workspace" \
   skills/start/SKILL.md.tmpl '  "$_HOME_DIR/Library/Application Support/Claude/scratch-workspaces/"*) echo "NOT_A_COURSE_FOLDER: $_HERE" ;;
-' ''
+' '' test-skill-shell-zsh.sh
 
 # 62a-62n. The Step Review. Each report skill writes each step as a table, with a
 # citation in each row except in the fact sections. scripts/idstack-report-section
@@ -2195,59 +2201,59 @@ suite_mutation "the report draft uses one scratch name for every skill" \
 # 68a-66m. Skill shell hardening (through test-skill-shell-zsh, which smoke-test runs).
 # 68a. The .docx block parses a DOCTYPE again -> smoke-test must fail (#182).
 shell_mutation "the .docx block parses a document with a DOCTYPE again" \
-  skills/course-import/SKILL.md.tmpl 'b"<!DOCTYPE" in x or b"<!ENTITY" in x' 'b"<!XDOCTYPE" in x'
+  skills/course-import/SKILL.md.tmpl 'b"<!DOCTYPE" in x or b"<!ENTITY" in x' 'b"<!XDOCTYPE" in x' test-skill-shell-zsh.sh
 
 # 68b. A report block puts the model's --mode in a double-quoted string again (#183).
 shell_mutation "a report block puts --mode in a quoted shell string again" \
-  skills/course-quality-review/SKILL.md.tmpl '--mode "$_MODE" --reserve' '--mode "<mode>" --reserve'
+  skills/course-quality-review/SKILL.md.tmpl '--mode "$_MODE" --reserve' '--mode "<mode>" --reserve' test-skill-shell-zsh.sh
 
 # 68c. /idstack:start writes any experience level to the profile again (#183).
 shell_mutation "start writes an experience level that it does not check" \
   skills/start/SKILL.md.tmpl 'case "$_LEVEL" in novice|intermediate|expert) ;; *) echo "LEVEL_BAD: $_LEVEL"; exit 1 ;; esac
-' ''
+' '' test-skill-shell-zsh.sh
 
 # 68d. The Canvas assignment block accepts any points value again (#183).
 shell_mutation "the Canvas assignment block accepts text as points" \
-  skills/course-export/SKILL.md.tmpl "''|*[!0-9.]*) echo \"PUSH_VALUE_BAD: points" "''|NOPE) echo \"PUSH_VALUE_BAD: points"
+  skills/course-export/SKILL.md.tmpl "''|*[!0-9.]*) echo \"PUSH_VALUE_BAD: points" "''|NOPE) echo \"PUSH_VALUE_BAD: points" test-skill-shell-zsh.sh
 
 # 68e. The Canvas module block accepts any position again (#183).
 shell_mutation "the Canvas module block accepts text as the position" \
-  skills/course-export/SKILL.md.tmpl "''|*[!0-9]*) echo \"PUSH_VALUE_BAD: position" "''|NOPE) echo \"PUSH_VALUE_BAD: position"
+  skills/course-export/SKILL.md.tmpl "''|*[!0-9]*) echo \"PUSH_VALUE_BAD: position" "''|NOPE) echo \"PUSH_VALUE_BAD: position" test-skill-shell-zsh.sh
 
 # 68f. A Canvas push call has no time limit again (#180).
 shell_mutation "a Canvas push call has no --max-time again" \
-  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -q -K - -s -g -w "\n%{http_code}" "$@"'
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -q -K - -s -g -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
 
 # 68g. A Canvas push call goes on after an HTTP error again (#180).
 shell_mutation "a Canvas push call goes on after a non-2xx code" \
   skills/course-export/SKILL.md.tmpl '    0:2??) ;;
 ' '    0:*) ;;
-'
+' test-skill-shell-zsh.sh
 
 # 68h. A Canvas push call that times out gets no plain message again (#180).
 shell_mutation "a Canvas push timeout has no plain message" \
   skills/course-export/SKILL.md.tmpl '    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-' ''
+' '' test-skill-shell-zsh.sh
 
 # 68i. The Canvas module block makes a new module on a re-run again (#180).
 shell_mutation "the Canvas module block does not look for an existing module" \
   skills/course-export/SKILL.md.tmpl 'if [ -n "$_FOUND" ]; then
   MODULE_ID=$_FOUND;' 'if false; then
-  MODULE_ID=$_FOUND;'
+  MODULE_ID=$_FOUND;' test-skill-shell-zsh.sh
 
 # 68j. The Canvas page block adds a second module item on a re-run again (#180).
 shell_mutation "the Canvas page block does not look for an existing module item" \
   skills/course-export/SKILL.md.tmpl 'if [ -n "$_FOUND" ]; then
   echo "ITEM_EXISTS: $_NAME"' 'if false; then
-  echo "ITEM_EXISTS: $_NAME"'
+  echo "ITEM_EXISTS: $_NAME"' test-skill-shell-zsh.sh
 
 # 68k. assessment-design stops passing the manifest stamp to the merge (#179).
 shell_mutation "assessment-design does not pass --expect-updated to the merge" \
-  skills/assessment-design/SKILL.md.tmpl '--create "$@" \' '--create \'
+  skills/assessment-design/SKILL.md.tmpl '--create "$@" \' '--create \' test-skill-shell-zsh.sh
 
 # 68l. course-import stops passing the manifest stamp to the merge (#179).
 shell_mutation "course-import does not pass --expect-updated to the merge" \
-  skills/course-import/SKILL.md.tmpl '--create "$@" --set' '--create --set'
+  skills/course-import/SKILL.md.tmpl '--create "$@" --set' '--create --set' test-skill-shell-zsh.sh
 
 # 71a. init stops keeping a finished report (#181) -> test-report-section must fail.
 suite_mutation "report init does not keep a finished report" \
@@ -2384,7 +2390,7 @@ shell_mutation "a course-import block sources moodle.env" \
 # 76i. The Moodle settings block stops adding moodle.env to .gitignore (#129) -> smoke-test
 # must fail (through test-skill-shell-zsh).
 shell_mutation "the Moodle settings block does not git-ignore moodle.env" \
-  skills/course-import/SKILL.md.tmpl "grep -qx 'moodle.env' .idstack/.gitignore 2>/dev/null || echo 'moodle.env' >> .idstack/.gitignore" 'true'
+  skills/course-import/SKILL.md.tmpl "grep -qx 'moodle.env' .idstack/.gitignore 2>/dev/null || echo 'moodle.env' >> .idstack/.gitignore" 'true' test-skill-shell-zsh.sh
 
 # 76j. A mode trigger loses moodle-api (#129) -> smoke-test must fail.
 # needs-analysis would then run a Moodle import as a new course.
@@ -2437,11 +2443,11 @@ suite_mutation "moodle import writes a cp1252 stdout" \
 
 # 75a. The preamble stops printing EXPORT_FORMAT (#130) -> test-skill-shell-zsh (through smoke-test) must fail.
 shell_mutation "the preamble does not print EXPORT_FORMAT" \
-  templates/preamble.md "        print('EXPORT_FORMAT:' + f)" "        pass"
+  templates/preamble.md "        print('EXPORT_FORMAT:' + f)" "        pass" test-skill-shell-zsh.sh
 
 # 75b. The preamble prints a preference value that is not in the list (#130).
 shell_mutation "the preamble prints any export_format value" \
-  templates/preamble.md "    if f in ('imscc', 'canvas', 'scorm'):" "    if f:"
+  templates/preamble.md "    if f in ('imscc', 'canvas', 'scorm'):" "    if f:" test-skill-shell-zsh.sh
 
 # 75c. course-export ignores the preferences again (#130) -> smoke-test must fail.
 shell_mutation "course-export does not read EXPORT_FORMAT" \
@@ -2534,19 +2540,19 @@ suite_mutation "ste-check ends a numbered step at a section" \
 
 # 81d. The writing check pastes the path into a double-quoted string again (#233).
 shell_mutation "the writing-check block pastes the path into a double-quoted string" \
-  skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi'
+  skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi' test-skill-shell-zsh.sh
 
 # 81e. The Canvas settings take a URL with a user name again (#222).
 shell_mutation "the course-import Canvas settings take a URL with a user name" \
-  skills/course-import/SKILL.md.tmpl 'case "$_URL" in *\'"'"'*|*@*)' 'case "$_URL" in *\'"'"'*)'
+  skills/course-import/SKILL.md.tmpl 'case "$_URL" in *\'"'"'*|*@*)' 'case "$_URL" in *\'"'"'*)' test-skill-shell-zsh.sh
 # 81f. A course-import Canvas read has no time limit again (#224).
 shell_mutation "a course-import Canvas read has no --max-time" \
   skills/course-import/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 \
   "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' 'curl -q -K - -s -g \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200'
+  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' test-skill-shell-zsh.sh
 # 81g. A Canvas read lets ~/.curlrc in again: -q is not first (#222).
 shell_mutation "a course-export Canvas call does not start with -q" \
-  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"'
+  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
 
 echo ""
 if [ "$ANCHORS_ONLY" = 1 ]; then
