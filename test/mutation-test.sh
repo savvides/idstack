@@ -11,13 +11,53 @@
 # smoke-test.sh. Run it after touching a
 # test, a guard, or scripts/lib/. CI runs it as a separate job.
 #
-# Usage: test/mutation-test.sh [path-to-repo]   (defaults to this checkout)
+# Usage: test/mutation-test.sh [--from <id>] [--anchors-only] [path-to-repo]
+#   (the repo defaults to this checkout)
+#   --from <id>      Run only the cases from the one whose comment starts "# <id>. "
+#                    on. The header, both baselines and the no-op control still run.
+#   --anchors-only   Run no suite. Each case checks that its mutation changes the
+#                    copy and prints STALE when it does not. Takes a few minutes:
+#                    each case copies the repo. Use it after you rename text that
+#                    a case quotes.
 set -u
-SRC="${1:-$(cd "$(dirname "$0")/.." && pwd -P)}"
+FROM=""; FROM_SET=0; ANCHORS_ONLY=0; SRC=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --from)
+      [ $# -ge 2 ] || { echo "mutation-test: give a case id after --from." >&2; exit 2; }
+      [ "$FROM_SET" = 0 ] || { echo "mutation-test: give --from one time only." >&2; exit 2; }
+      FROM="$2"; FROM_SET=1; shift 2 ;;
+    --anchors-only) ANCHORS_ONLY=1; shift ;;
+    -*) echo "mutation-test: unknown option: $1" >&2; exit 2 ;;
+    *) SRC="$1"; shift ;;
+  esac
+done
+SRC="${SRC:-$(cd "$(dirname "$0")/.." && pwd -P)}"
+
+# --from: run a copy of this file that has the header, then the cases from <id>
+# on. The helpers are in the header, so this works for every case. The copy gets
+# the repo path, so the default path does not come from the copy's own folder.
+if [ "$FROM_SET" = 1 ]; then
+  case "$FROM" in
+    ''|*[!0-9a-z]*) echo "mutation-test: a case id has digits, then letters, as in 61a." >&2; exit 2 ;;
+  esac
+  if [ "$(grep -c "^# ${FROM}\. " "$0")" -ne 1 ]; then
+    echo "mutation-test: exactly one comment must start with \"# ${FROM}. \"." >&2
+    exit 2
+  fi
+  PART=$(mktemp "${TMPDIR:-/tmp}/idstack-mutation.XXXXXX")
+  trap 'rm -f "$PART"' EXIT
+  { sed '/^# 1\. /,$d' "$0"; sed -n "/^# ${FROM}\. /,\$p" "$0"; } > "$PART"
+  rc=0
+  if [ "$ANCHORS_ONLY" = 1 ]; then bash "$PART" --anchors-only "$SRC" || rc=$?
+  else bash "$PART" "$SRC" || rc=$?; fi
+  exit "$rc"
+fi
+
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-pass=0; fail=0; skip=0
+pass=0; fail=0; skip=0; anchored=0; stale=0
 expect_fail() { # <name> <cmd...>
   local name="$1"; shift
   # A mutation that edits nothing proves nothing, whatever the suite then does.
@@ -27,8 +67,18 @@ expect_fail() { # <name> <cmd...>
   local d=0
   diff -rq -x '*.bak' "$WORK/base" "$WORK/r" >/dev/null 2>&1 || d=$?
   if [ "$d" -ne 1 ]; then
+    if [ "$ANCHORS_ONLY" = 1 ]; then
+      echo "  STALE: $name (the mutation did not change the copy; stale anchor?)"
+      stale=$((stale+1))
+      return 0
+    fi
     echo "  ERROR: $name: the mutation did not change the copy (diff exit $d; stale anchor?) — fix the case; no result is trustworthy until then" >&2
     exit 1
+  fi
+  if [ "$ANCHORS_ONLY" = 1 ]; then
+    echo "  ANCHOR-OK: $name"
+    anchored=$((anchored+1))
+    return 0
   fi
   if "$@" >/dev/null 2>&1; then
     echo "  NOT-GUARDED: $name (test still passed with the bug reintroduced)"
@@ -76,28 +126,78 @@ fresh() {
 # trips the staleness gate instead of its own assertion, and GUARDED means
 # nothing. No mutation in this file is supposed to break generation.
 regen() {
+  # --anchors-only runs no suite, so the generated files cannot cause a wrong result.
+  [ "$ANCHORS_ONLY" = 1 ] && return 0
   if ! "$WORK/r/scripts/idstack-gen-skills" >/dev/null 2>&1; then
     echo "  ERROR: regen failed — a mutation broke generation; the GUARDED results below are meaningless" >&2
     exit 1
   fi
 }
 
+# Two helpers for a case that is one plain text replacement in one file. Each
+# replaces <old> with <new> in <file> (a path in the repo), regenerates, and runs
+# the suite that must fail. A mutation of a SKILL.md.tmpl or of a spliced template
+# needs the regeneration; the other cases need it only to keep the copy current.
+# A missing anchor leaves the copy unchanged, and expect_fail then stops the run.
+# shell_mutation replaces the first match and runs all of smoke-test.
+shell_mutation() { # <name> <file> <old> <new>
+  fresh
+  python3 - "$WORK/r/$2" "$3" "$4" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p, encoding='utf-8').read()
+assert s.count(old) >= 1, 'anchor missing: %r' % old
+open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
+PY
+  regen
+  expect_fail "$1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
+}
+# suite_mutation replaces every match and runs the named suite (<suite> is a file
+# in test/; a .py file runs under python3).
+suite_mutation() { # <name> <file> <old> <new> <suite>
+  fresh
+  python3 - "$WORK/r/$2" "$3" "$4" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p, encoding='utf-8').read()
+assert s.count(old) >= 1, 'anchor missing: %r' % old
+open(p, 'w', encoding='utf-8').write(s.replace(old, new))
+PY
+  regen
+  case "$5" in *.py) expect_fail "$1" python3 "$WORK/r/test/$5" ;; *) expect_fail "$1" "$WORK/r/test/$5" ;; esac
+}
+
 # Baseline: the unmutated copy must pass, or every expect_fail below reports
 # GUARDED for the wrong reason. fresh() once omitted extension/, so smoke-test
 # failed on every copy and each smoke-guarded case "passed" while guarding
 # nothing. smoke-test runs every other guarding suite except integration-test.sh,
-# so this run does not cover the three cases that integration-test.sh guards.
+# so integration-test.sh has its own baseline: the cases that it guards would
+# report GUARDED for any failure of the unmutated copy.
+# --anchors-only runs no suite, so it has no baseline.
 fresh
-if ! "$WORK/r/test/smoke-test.sh" "$WORK/r" >"$WORK/baseline.log" 2>&1; then
-  echo "  ERROR: the unmutated copy fails smoke-test; every GUARDED result would be meaningless" >&2
-  grep -A5 'FAIL:' "$WORK/baseline.log" >&2
-  exit 1
+if [ "$ANCHORS_ONLY" = 0 ]; then
+  if ! "$WORK/r/test/smoke-test.sh" "$WORK/r" >"$WORK/baseline.log" 2>&1; then
+    echo "  ERROR: the unmutated copy fails smoke-test; every GUARDED result would be meaningless" >&2
+    grep -A5 'FAIL:' "$WORK/baseline.log" >&2
+    exit 1
+  fi
+  if ! "$WORK/r/test/integration-test.sh" >"$WORK/baseline-integration.log" 2>&1; then
+    echo "  ERROR: the unmutated copy fails integration-test; every GUARDED result of its cases would be meaningless" >&2
+    grep -A5 'FAIL:' "$WORK/baseline-integration.log" >&2
+    exit 1
+  fi
 fi
 
 # 0. expect_fail must refuse a mutation that changed nothing. Run in a subshell
 # so its exit is observable; bash does not run the parent's EXIT trap there.
 fresh
-if ( expect_fail "no-op mutation" false ) >/dev/null 2>&1; then
+if [ "$ANCHORS_ONLY" = 1 ]; then
+  # --anchors-only does not exit on a no-op. It must report STALE for one.
+  if ! ( expect_fail "no-op mutation" false ) 2>&1 | grep -q 'STALE: no-op mutation'; then
+    echo "  ERROR: a mutation that changed nothing was not reported as STALE" >&2
+    exit 1
+  fi
+elif ( expect_fail "no-op mutation" false ) >/dev/null 2>&1; then
   echo "  ERROR: a mutation that changed nothing was counted as GUARDED" >&2
   exit 1
 fi
@@ -2078,18 +2178,6 @@ expect_fail "the rendered landing test loses output that Chrome writes after it 
 # 63a-63f. Skill shell that breaks only in Claude Code's Bash tool (zsh, BSD
 # tools, a new shell for each call) comes back -> smoke-test must fail. Each
 # case puts back one form that the v3.7.0.1 fixes removed.
-shell_mutation() { # <name> <file> <old> <new>
-  fresh
-  python3 - "$WORK/r/$2" "$3" "$4" <<'PY'
-import sys
-p, old, new = sys.argv[1:4]
-s = open(p, encoding='utf-8').read()
-assert s.count(old) >= 1, 'anchor missing: %r' % old
-open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
-PY
-  regen
-  expect_fail "$1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
-}
 shell_mutation "GNU-only head -n -1 returns to the Canvas push" \
   skills/course-export/SKILL.md.tmpl "BODY=\$(printf '%s\\n' \"\$RESPONSE\" | sed '\$d')" 'BODY=$(printf '"'"'%s\n'"'"' "$RESPONSE" | head -n -1)'
 shell_mutation "the SCO loop word-splits an unquoted variable again" \
@@ -2594,18 +2682,6 @@ expect_fail "New Quizzes host not blocked" "$WORK/r/test/test-extension.sh"
 
 # 70a-70i. Script bugs (#173, #172, #171, #190, #178, #179). Each case puts
 # back one defect -> the named suite must fail.
-suite_mutation() { # <name> <file> <old> <new> <suite>
-  fresh
-  python3 - "$WORK/r/$2" "$3" "$4" <<'PY'
-import sys
-p, old, new = sys.argv[1:4]
-s = open(p, encoding='utf-8').read()
-assert s.count(old) >= 1, 'anchor missing: %r' % old
-open(p, 'w', encoding='utf-8').write(s.replace(old, new))
-PY
-  regen
-  case "$5" in *.py) expect_fail "$1" python3 "$WORK/r/test/$5" ;; *) expect_fail "$1" "$WORK/r/test/$5" ;; esac
-}
 # 70a. A folder scan skips .markdown files again.
 suite_mutation "ste-check skips .markdown files in a folder" \
   scripts/idstack-ste-check "'.md', '.markdown')" "'.md')" test-ste-check.py
@@ -2991,6 +3067,11 @@ shell_mutation "a course-export Canvas call does not start with -q" \
   skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"'
 
 echo ""
-echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
-[ "$fail" -eq 0 ]
+if [ "$ANCHORS_ONLY" = 1 ]; then
+  echo "anchors ok: $anchored   STALE: $stale   skipped: $skip"
+  [ "$stale" -eq 0 ]
+else
+  echo "guarded: $pass   NOT guarded: $fail   skipped: $skip"
+  [ "$fail" -eq 0 ]
+fi
 
