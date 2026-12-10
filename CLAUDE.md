@@ -45,18 +45,18 @@ scripts/idstack-learnings log|search|delete|promote   # Project learnings in .id
 Tests (run in CI on every PR and every push to main — see `.github/workflows/test.yml`. CI starts `smoke-test.sh` and `integration-test.sh`; smoke-test runs the other bash, node and python suites, but not `mutation-test.sh`, which CI runs in its own job):
 
 ```bash
-./test/smoke-test.sh              # 709 assertions: install, SKILL.md freshness, frontmatter, version agreement,
+./test/smoke-test.sh              # Install, SKILL.md freshness, frontmatter, version agreement,
                                   # canonical section names, /idstack: namespacing, resolve-snippet single source, bash -n,
                                   # Claude-Code-only invariant (no dist/, no AGENTS.md, no retired-CLI references)
-./test/integration-test.sh        # 81 behavioral tests across the scripts/ scripts; also proves the suite
+./test/integration-test.sh        # Behavioral tests across the scripts/ scripts; also proves the suite
                                   # leaves the working tree untouched
-./test/test-setup.sh              # 21 behavioral tests for ./setup (flags, scope, failure handling, regeneration)
-./test/test-doctor.sh             # 64 behavioral tests for scripts/idstack-doctor's PROBLEM/WARNING branches, --quick and --help
-./test/test-status.sh             # 50 tests for scripts/idstack-status, incl. the --readiness export gate and the arguments
+./test/test-setup.sh              # Behavioral tests for ./setup (flags, scope, failure handling, regeneration)
+./test/test-doctor.sh             # Behavioral tests for scripts/idstack-doctor's PROBLEM/WARNING branches, --quick and --help
+./test/test-status.sh             # Tests for scripts/idstack-status, incl. the --readiness export gate and the arguments
 ./test/test-manifest-merge.sh     # scripts/idstack-manifest-merge unit tests
 ./test/test-plugin-status.sh      # scripts/lib/plugin-status.sh unit tests
 ./test/test-preamble-python.sh    # Runs the preamble's Context Recovery (idstack-status --context) on the local python3; CI covers 3.9 and 3.12
-./test/test-skill-shell-zsh.sh    # 329 tests: runs real skill bash blocks in bash AND zsh (the Bash tool runs the
+./test/test-skill-shell-zsh.sh    # Runs real skill bash blocks in bash AND zsh (the Bash tool runs the
                                   # user's shell, zsh on macOS; a new shell per call). smoke-test runs it
 ./test/test-extension.sh          # Chrome extension unit tests; import the shipped extension/ modules directly
                                   # (test/extension-harness.mjs stubs browser globals for the ones that need them)
@@ -65,10 +65,10 @@ Tests (run in CI on every PR and every push to main — see `.github/workflows/t
 ./test/test-rendered-landing.js   # Renders docs/index.html in headless Chrome and asserts the outcome:
                                   # no sideways scroll, 44px touch targets, column counts (node + Chrome)
 python3 test/test-ste-check.py          # scripts/idstack-ste-check unit tests (smoke-test also runs them)
-python3 test/test-canvas-diff.py        # 61 tests for scripts/idstack-canvas-diff on the fixtures in test/fixtures/canvas/ with a fake curl: each state,
+python3 test/test-canvas-diff.py        # Tests for scripts/idstack-canvas-diff on the fixtures in test/fixtures/canvas/ with a fake curl: each state,
                                         # every request a GET, the token only on stdin (smoke-test also runs them)
-python3 test/test-report-section.py     # 64 tests for scripts/idstack-report-section: init, check, append, approve, finish (smoke-test also runs them)
-python3 test/test-moodle-import.py      # 29 tests for scripts/idstack-moodle-import against a fake Moodle that sends the responses
+python3 test/test-report-section.py     # Tests for scripts/idstack-report-section: init, check, append, approve, finish (smoke-test also runs them)
+python3 test/test-moodle-import.py      # Tests for scripts/idstack-moodle-import against a fake Moodle that sends the responses
                                         # recorded from Moodle 4.5 in test/fixtures/moodle/ (see its README). smoke-test also runs them
 python3 test/check-evidence-cards.py . # Verifies landing page evidence cards match evidence/references.md: titles, data-tiers,
                                        # the aria-label shares and tier ranges. Fails on a card that shows a number of studies
@@ -96,13 +96,11 @@ python3 test/check-doc-accuracy.py .   # Verifies version strings, the schema ve
                                   # smoke run and the case-0 no-op control turned off
 ```
 
-The counts in the comments above are kept by hand. After you add or remove a check, update them from a real run.
-
 smoke-test's retired-CLI check runs `grep -r` over the whole checkout and ignores `.gitignore`. Keep tool output (graph builds, scratch files) outside the repo, or smoke-test fails on words copied from the docs.
 
 The python `test-*.py` suites take no argument; only the `check-*.py` scripts take the repo path (`.`).
 
-`test/test-helper.sh` is not a suite — it is sourced by every **bash** suite that runs assertions itself and owns the shared `PASS`/`FAIL`/`TOTAL` counters and the `check()` assertion. There are two exceptions: `test-extension.sh` delegates to node, and `mutation-test.sh` keeps its own `pass`/`fail`/`skip` tally of GUARDED, NOT-GUARDED and SKIPPED cases. Do not add a local counter block to a bash suite. smoke-test fails on one in the nine suites that it lists (the `test-helper.sh` loop in `test/smoke-test.sh`), and a mutation proves that guard works. When you add a bash suite, add it to that list. The node suites (`test-extension.sh`'s sixteen unit tests, `test/test-responsive-landing.js`, and `test/test-rendered-landing.js`) cannot source it. The two landing-page suites collect their problems and report a count, which is the same contract in another language. The extension unit tests use `node:assert` and stop at the first failure. Three of them (`test-disclosures.mjs`, `test-evidence-labels.mjs`, `test-ste-rules.mjs`) collect their problems first and list them all in one failed assertion.
+`test/test-helper.sh` is not a suite — it is sourced by every **bash** suite that runs assertions itself and owns the shared `PASS`/`FAIL`/`TOTAL` counters and the `check()` assertion. There are two exceptions: `test-extension.sh` delegates to node, and `mutation-test.sh` keeps its own `pass`/`fail`/`skip` tally of GUARDED, NOT-GUARDED and SKIPPED cases. Do not add a local counter block to a bash suite. smoke-test fails on one in `smoke-test.sh`, `integration-test.sh` and every `test/test-*.sh` except `test-helper.sh` and `test-extension.sh` (the `test-helper.sh` loop in `test/smoke-test.sh`), and a mutation proves that guard works. A new bash suite needs no list edit if it sources `test-helper.sh` and keeps no counters of its own. A wrapper that cannot source the helper, as `test-extension.sh` cannot, needs an entry in the exclusion in that loop. The node suites (`test-extension.sh`'s unit tests, `test/test-responsive-landing.js`, and `test/test-rendered-landing.js`) cannot source it. The two landing-page suites collect their problems and report a count, which is the same contract in another language. The extension unit tests use `node:assert` and stop at the first failure. Three of them (`test-disclosures.mjs`, `test-evidence-labels.mjs`, `test-ste-rules.mjs`) collect their problems first and list them all in one failed assertion.
 
 CI matrix: ubuntu (Python 3.9 + 3.12) and macOS (3.12). 3.9 is the leg that catches modern-only Python syntax reaching the preamble's embedded scripts — it is what macOS ships. `mutation-test.sh` runs once, pinned to 3.9. The test, mutation and release jobs pin Node 22 for the extension and rendered-landing tests. A `windows` job (Git Bash, Python 3.12) prints `uname -s` and where `python3` points, checks `idstack-doctor --quick` for `OK` and `PYTHON_WINSTUB`, and runs the unit suites that need no POSIX harness. The comment above its suite step names the suites it does not run and why. In a suite that it runs, a check that needs POSIX file modes, symlinks or read-only folders is skipped on Windows (`posix_check` in `test-manifest-merge.sh`, `ON_WINDOWS` in `test-skill-shell-zsh.sh`, which runs only its bash leg there).
 

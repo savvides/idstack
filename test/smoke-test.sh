@@ -610,7 +610,7 @@ fi
 # The node-dependent suites. Guarded on node, not on the files' exec bits — those are tracked
 # at 100755 so they never vary, while node is the part that can actually be absent. CI installs it
 # (see .github/workflows/test.yml); the guard is for a bare machine. The SKIP lines matter: without
-# them a node-less run just reports a smaller total than CLAUDE.md documents, with nothing saying why.
+# them a node-less run just reports a smaller total, with nothing saying why.
 if command -v node &>/dev/null; then
   check "chrome extension tests pass" "'$IDSTACK_DIR/test/test-extension.sh'"
   check "responsive landing page tests pass" "node '$IDSTACK_DIR/test/test-responsive-landing.js'"
