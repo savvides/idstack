@@ -81,9 +81,12 @@ lines = open(sys.argv[1]).readlines()
 events = []
 for line in lines:
     try:
-        events.append(json.loads(line))
+        e = json.loads(line)
     except:
-        pass
+        continue
+    # A line that is not an object ([1], null), or a skill that is not text, is not an event: skip it, do not crash.
+    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+        events.append(e)
 
 if not events:
     if mode == 'dashboard':
@@ -99,7 +102,9 @@ completed = set(skills_run.keys())
 
 quality_reviews = [e for e in events if e.get('skill') == 'course-quality-review' and 'score' in e]
 trend = ' -> '.join(str(r['score']) for r in quality_reviews[-5:])
-dims = quality_reviews[-1].get('dimensions', {}) if quality_reviews else {}
+dims = quality_reviews[-1].get('dimensions') if quality_reviews else None
+if not isinstance(dims, dict):  # "dimensions": null must not blank the dashboard and --context
+    dims = {}
 tp = dims.get('teaching_presence', '?')
 sp = dims.get('social_presence', '?')
 cp = dims.get('cognitive_presence', '?')
@@ -158,8 +163,8 @@ if quality_reviews:
     print(f'Quality trend: {trend}')
     if dims:
         print(f'Last presence scores: Teaching={tp}/10  Social={sp}/10  Cognitive={cp}/10')
-        cd = dims.get('cross_domain', {})
-        if cd:
+        cd = dims.get('cross_domain')
+        if isinstance(cd, dict) and cd:
             print('Cross-domain: CogLoad=%s/10  Multimedia=%s/10  Feedback=%s/10' % (
                 cd.get('cognitive_load', '?'), cd.get('multimedia', '?'), cd.get('feedback_quality', '?')))
     print()
@@ -290,8 +295,9 @@ if not os.path.exists(timeline_file):
 # Read timeline for completed skills
 events = []
 for line in open(timeline_file):
-    try: events.append(json.loads(line))
-    except: pass
+    try: e = json.loads(line)
+    except: continue
+    if isinstance(e, dict) and isinstance(e.get('skill', ''), str): events.append(e)
 
 completed = set()
 for e in events:

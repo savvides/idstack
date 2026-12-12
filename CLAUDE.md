@@ -226,6 +226,7 @@ Python that the preamble runs must parse on Python 3.9 — the version macOS shi
 Logic used by more than one script — or that deserves a unit test — lives in `scripts/lib/` and is loaded by its callers rather than inlined:
 
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` output into idstack's own entry
+- `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
 - `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations and the tiers in `evidence/references.md`. Imported by `scripts/idstack-report-section` and `test/check-citation-tiers.py`
 
 Atomic file writes (manifest, reports, learnings): `mkstemp` in the directory of `os.path.realpath(target)`, then `shutil.copymode`, then `os.replace` onto the real path. Create the tempfile inside the `try`; on failure exit non-zero with the target unchanged.
