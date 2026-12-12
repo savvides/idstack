@@ -2554,6 +2554,31 @@ shell_mutation "a course-import Canvas read has no --max-time" \
 shell_mutation "a course-export Canvas call does not start with -q" \
   skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
 
+# 82a. The dashboard and --context reader crash on a timeline line that is not an object again.
+suite_mutation "the timeline reader keeps a line that is not an object" \
+  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+        events.append(e)" "    events.append(e)" test-status.sh
+# 82b. The readiness reader crashes on a timeline line that is not an object again.
+suite_mutation "the readiness reader keeps a line that is not an object" \
+  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str): events.append(e)" "    events.append(e)" test-status.sh
+# 82e. A completed event with a skill that is not text crashes the timeline reader again.
+suite_mutation "the timeline reader keeps a skill that is not text" \
+  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+        events.append(e)" "    if isinstance(e, dict):
+        events.append(e)" test-status.sh
+# 82c. "dimensions": null crashes the timeline reader again.
+suite_mutation "the timeline reader reads a null dimensions" \
+  scripts/idstack-status "if not isinstance(dims, dict):" "if dims is None and False:" test-status.sh
+# 82d. migrate writes the manifest without the merge's lock again.
+suite_mutation "migrate takes no lock" \
+  scripts/idstack-migrate "if os.environ.get(HELD_ENV) != '1':" "if False:" test-manifest-merge.sh
+# 82f. merge --create no longer tells its migrate --init that it holds the lock: the merge waits for itself.
+suite_mutation "merge --create waits for its own lock" \
+  scripts/idstack-manifest-merge '        env=dict(os.environ, **{HELD_ENV: "1"}),' '' test-manifest-merge.sh
+# 82g. migrate no longer git-ignores the lock file that it makes.
+suite_mutation "migrate leaves .manifest.lock out of the .gitignore" \
+  scripts/idstack-migrate "        ignore_lock_file(lock_dir)" "        pass" test-manifest-merge.sh
+
 echo ""
 if [ "$ANCHORS_ONLY" = 1 ]; then
   echo "anchors ok: $anchored   STALE: $stale   skipped: $skip"

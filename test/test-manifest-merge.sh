@@ -182,7 +182,7 @@ MIG_OUT=$( ulimit -f 4; "$MIGRATE" "$FAILMIG/project.json" 2>/dev/null )
 MIG_EC=$?
 set -e
 posix_check "migrate that cannot write exits non-zero, prints nothing and keeps the manifest" \
-  "[ $MIG_EC -ne 0 ] && [ -z \"\$MIG_OUT\" ] && cmp -s '$FAILMIG/project.json' '$FAILMIG/before.json' && [ -z \"\$(ls -A '$FAILMIG' | grep -v -e '^project.json\$' -e '^before.json\$')\" ]"
+  "[ $MIG_EC -ne 0 ] && [ -z \"\$MIG_OUT\" ] && cmp -s '$FAILMIG/project.json' '$FAILMIG/before.json' && [ -z \"\$(ls -A '$FAILMIG' | grep -v -e '^project.json\$' -e '^before.json\$' -e '^.manifest.lock\$' -e '^.gitignore\$')\" ]"
 
 # migrate once pasted the path into its python source, so a quote broke it.
 QUOTEMIG="$WORK/o'neil course"
@@ -248,6 +248,25 @@ set +e
 EC=$?
 set -e
 check "payload with string root exits 1" "[ $EC -eq 1 ]"
+
+# --create holds the lock while it runs migrate --init, and tells migrate so. If it
+# does not, migrate waits for its own parent and the merge hangs. Run this before any
+# other --create, with a time limit, so that the suite fails and does not hang.
+mkdir -p "$WORK/nodeadlock"
+_FAIL_BEFORE=$FAIL
+check "--create does not wait for its own lock" \
+  "python3 - '$MERGE' '$WORK/nodeadlock' <<'PY'
+import os, subprocess, sys
+merge, d = sys.argv[1], sys.argv[2]
+cmd = [sys.executable, merge] if os.name == 'nt' else [merge]  # Windows runs no shebang
+try:
+    p = subprocess.run(cmd + ['--create', '--section', 'context', '--payload', '-', '--quiet'],
+                       cwd=d, input=b'{}', timeout=30)
+except subprocess.TimeoutExpired:
+    sys.exit('merge --create waited for its own lock')
+assert p.returncode == 0 and os.path.isfile(os.path.join(d, '.idstack', 'project.json'))
+PY"
+[ "$FAIL" -eq "$_FAIL_BEFORE" ] || { echo "test-manifest-merge: each later --create would wait forever, so the suite stops."; exit 1; }
 
 # --- Test 15: --create makes a canonical manifest, then merges into it ---
 rm -f "$WORK/project.json"
@@ -356,7 +375,7 @@ check "migrate fills a null section with its defaults" \
 mkdir -p "$WORK/initmig"
 "$REPO_ROOT/scripts/idstack-migrate" --init "$WORK/initmig/project.json" >/dev/null 2>&1
 check "migrate --init leaves one valid manifest and no tempfile" \
-  "[ \"\$(ls -A '$WORK/initmig')\" = project.json ] && python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))[\"version\"] == \"1.4\"' '$WORK/initmig/project.json'"
+  "[ \"\$(ls -A '$WORK/initmig' | grep -vx -e '.manifest.lock' -e '.gitignore')\" = project.json ] && python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))[\"version\"] == \"1.4\"' '$WORK/initmig/project.json'"
 
 # --- Test 27: file mode (#190). A new manifest has the umask mode, and a merge keeps the mode ---
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
@@ -448,6 +467,36 @@ lock.close()
 assert p.wait(timeout=30) == 0
 assert json.load(open(manifest))['quality_review'] == {'n': 1}
 PY"
+
+# migrate once wrote the manifest with no lock, so a merge between its read and its
+# write lost its section. It must wait for the lock as a merge does.
+mkdir -p "$WORK/heldmig/.idstack"
+echo '{"version": "1.3", "project_name": "m"}' > "$WORK/heldmig/.idstack/project.json"
+posix_check "migrate waits while another process holds the lock" \
+  "python3 - '$MIGRATE' '$WORK/heldmig/.idstack/project.json' <<'PY'
+import fcntl, json, os, subprocess, sys
+migrate, manifest = sys.argv[1], sys.argv[2]
+lock = open(os.path.join(os.path.dirname(manifest), '.manifest.lock'), 'a')
+fcntl.flock(lock, fcntl.LOCK_EX)
+p = subprocess.Popen([migrate, manifest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    p.wait(timeout=5)
+    sys.exit('migrate did not wait for the lock')
+except subprocess.TimeoutExpired:
+    pass
+assert json.load(open(manifest))['version'] == '1.3'
+lock.close()
+assert p.wait(timeout=30) == 0
+assert json.load(open(manifest))['version'] == '1.4'
+PY"
+
+# migrate makes .manifest.lock, so it must keep it out of git as the merge does.
+mkdir -p "$WORK/gimig/.idstack"
+echo '{"version": "1.3", "project_name": "g"}' > "$WORK/gimig/.idstack/project.json"
+"$MIGRATE" "$WORK/gimig/.idstack/project.json" >/dev/null 2>&1
+"$MIGRATE" "$WORK/gimig/.idstack/project.json" >/dev/null 2>&1
+check "migrate git-ignores .manifest.lock once" \
+  "[ \$(grep -cx '.manifest.lock' '$WORK/gimig/.idstack/.gitignore') -eq 1 ]"
 
 # --- Test 30: --expect-updated (#179). A stale read writes nothing ---
 seed_manifest

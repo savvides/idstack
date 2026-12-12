@@ -60,7 +60,6 @@ Exit codes:
 """
 
 import argparse
-import errno
 import json
 import os
 import re
@@ -76,11 +75,8 @@ for _stream in (sys.stdin, sys.stdout):
     if _stream:
         _stream.reconfigure(encoding="utf-8")
 
-try:
-    import fcntl
-except ImportError:  # Windows: Git Bash runs the native Python, which has msvcrt and no fcntl (#136)
-    fcntl = None
-    import msvcrt
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from manifest_lock import HELD_ENV, ignore_lock_file, lock_exclusive  # noqa: E402
 
 # Whitelisted top-level sections — must match the canonical schema in
 # templates/manifest-schema.md. Adding a new section requires updating both.
@@ -150,21 +146,6 @@ def parse_args():
     if args.payload.count("-") > 1:
         parser.error('only one --payload can be "-" (stdin)')
     return args
-
-
-def lock_exclusive(f):
-    """Wait for the exclusive lock on the open file f. The process keeps it until it exits."""
-    if fcntl:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        return
-    f.seek(0)  # every writer locks the same byte, byte 0
-    while True:
-        try:
-            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)  # LK_LOCK stops after 10 tries, 1 s apart
-            return
-        except OSError as exc:
-            if exc.errno != errno.EDEADLOCK:
-                raise
 
 
 def die(code, message):
@@ -283,6 +264,7 @@ def create_manifest(manifest_path):
         stderr=subprocess.PIPE,
         universal_newlines=True,
         encoding="utf-8",
+        env=dict(os.environ, **{HELD_ENV: "1"}),  # this process holds the lock: migrate must not wait for it
     )
     if result.returncode != 0 or not os.path.isfile(manifest_path):
         die(6, f"cannot make the manifest {manifest_path!r}: {result.stderr.strip()}")
@@ -354,14 +336,10 @@ def main():
             die(6, f"cannot lock the manifest folder {lock_dir!r}: {exc}")
         # Keep the lock file out of git. A failure must not block the merge, but must not be silent.
         try:
-            gi = os.path.join(lock_dir, ".gitignore")
-            with open(gi, "a+", newline="") as f:  # LF on Windows too
-                f.seek(0)
-                text = f.read()
-                if ".manifest.lock" not in text.splitlines():
-                    f.write(("\n" if text and not text.endswith("\n") else "") + ".manifest.lock\n")
+            ignore_lock_file(lock_dir)
         except OSError as exc:
-            print(f"idstack-manifest-merge: warning: cannot update {gi}: {exc}", file=sys.stderr)
+            print(f"idstack-manifest-merge: warning: cannot update {os.path.join(lock_dir, '.gitignore')}: {exc}",
+                  file=sys.stderr)
 
     created = False
     if args.create and not os.path.isfile(args.manifest):

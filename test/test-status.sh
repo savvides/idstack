@@ -246,6 +246,16 @@ write_manifest 80 0 95 '"wcag_violations": [{"level": "AA", "criterion": "1.4.3"
 check "a Level-AA violation alone does not block export" \
   "$STATUS --readiness | grep -q 'READY TO EXPORT'"
 
+# A timeline line that is JSON but not an object, or "dimensions": null, once crashed
+# the reader. --context hides its errors, so every skill lost its context recovery.
+printf '[1]\nnull\n{"skill": null, "event": "completed"}\n{"skill": ["a"], "event": "completed"}\n{"skill": "needs-analysis", "event": "completed"}\n{"skill": "course-quality-review", "event": "completed", "score": 70, "dimensions": null}\n' > .idstack/timeline.jsonl
+check "--context skips a line that is not an object and a null dimensions" \
+  "$STATUS --context | grep -qx 'SKILLS_COMPLETED: course-quality-review,needs-analysis'"
+check "the dashboard reads a timeline with a line that is not an object" \
+  "$STATUS 2>&1 | grep -q 'Quality trend: 70' && ! $STATUS 2>&1 | grep -q 'Error'"
+check "the readiness reads a timeline with a line that is not an object" \
+  "$STATUS --readiness 2>&1 | grep -q 'Verdict:' && ! $STATUS --readiness 2>&1 | grep -q 'Error'"
+
 # --- writing standard (ASD-STE100) ---
 # NOT-READY with all four reasons, so the reason list is in the text too.
 write_manifest 60 2 70 '"wcag_violations": [{"level": "A", "criterion": "1.1.1"}, {"level": "A", "criterion": "2.1.1"}]'
