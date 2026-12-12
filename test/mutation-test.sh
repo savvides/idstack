@@ -1764,8 +1764,8 @@ shell_mutation "the SCO loop word-splits an unquoted variable again" \
   skills/course-import/SKILL.md.tmpl "printf '%s\\n' \"\$SCO_HREFS\" | while IFS= read -r sco_href; do" 'for sco_href in $SCO_HREFS; do' test-skill-shell-zsh.sh
 # A cartridge symlink can make the manifest read print any local file. Guarded
 # only where unzip restores symlinks (Info-ZIP on Linux, as in the CI job).
-shell_mutation "course-import keeps the symlinks in an extracted cartridge" \
-  skills/course-import/SKILL.md.tmpl 'find "$IMPORT_DIR" -type l -delete' 'true'
+shell_mutation "course-import extracts a cartridge with unzip again, which keeps its symlinks" \
+  skills/course-import/SKILL.md.tmpl 'python3 -I -m zipfile -e "$CARTRIDGE_PATH" "$IMPORT_DIR" 2>&1 || echo "UNZIP_FAILED: $?"' 'unzip -q "$CARTRIDGE_PATH" -d "$IMPORT_DIR"'
 shell_mutation "course-quality-review lists files with bare globs again" \
   skills/course-quality-review/SKILL.md.tmpl "_FILES=\$(find . -maxdepth 1" 'ls -la *.md *.docx 2>/dev/null; _FILES=$(find . -maxdepth 1'
 shell_mutation "the manifest-merge example writes a /tmp payload again" \

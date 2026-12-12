@@ -520,14 +520,15 @@ IFS= read -r _EXPORT_DIR <<'IDSTACK_EXPORT_DIR'
 IDSTACK_EXPORT_DIR
 # Verify it's a valid zip
 file "$_EXPORT_DIR/course-export.imscc"
-# List contents
-unzip -l "$_EXPORT_DIR/course-export.imscc"
+# List contents (python3 zipfile, because Git Bash on Windows has no unzip)
+_LIST=$(python3 -I -m zipfile -l "$_EXPORT_DIR/course-export.imscc")
+printf '%s\n' "$_LIST"
 # Count items
 echo "---"
-echo "Module pages: $(unzip -l "$_EXPORT_DIR/course-export.imscc" | grep 'modules/[^/]' | wc -l)"
-echo "Assignments: $(unzip -l "$_EXPORT_DIR/course-export.imscc" | grep 'assignments/[^/]' | wc -l)"
-echo "Quizzes: $(unzip -l "$_EXPORT_DIR/course-export.imscc" | grep 'quizzes/[^/]' | wc -l)"
-echo "Discussions: $(unzip -l "$_EXPORT_DIR/course-export.imscc" | grep 'discussions/[^/]' | wc -l)"
+echo "Module pages: $(printf '%s\n' "$_LIST" | grep -c 'modules/[^/ ]')"
+echo "Assignments: $(printf '%s\n' "$_LIST" | grep -c 'assignments/[^/ ]')"
+echo "Quizzes: $(printf '%s\n' "$_LIST" | grep -c 'quizzes/[^/ ]')"
+echo "Discussions: $(printf '%s\n' "$_LIST" | grep -c 'discussions/[^/ ]')"
 ```
 
 Do not show this output in the chat. From it, collect the data for the rows of
@@ -1093,8 +1094,8 @@ IFS= read -r _EXPORT_DIR <<'IDSTACK_EXPORT_DIR'
 <export folder>
 IDSTACK_EXPORT_DIR
 file "$_EXPORT_DIR/scorm-export.zip"
-unzip -l "$_EXPORT_DIR/scorm-export.zip" | head -20
-echo "Total files: $(unzip -Z1 "$_EXPORT_DIR/scorm-export.zip" | grep -vc '/$')"
+python3 -I -m zipfile -l "$_EXPORT_DIR/scorm-export.zip" | head -20
+echo "Total files: $(python3 -I -c 'import sys, zipfile; print(sum(not n.endswith("/") for n in zipfile.ZipFile(sys.argv[1]).namelist()))' "$_EXPORT_DIR/scorm-export.zip")"
 ```
 
 Verify:
