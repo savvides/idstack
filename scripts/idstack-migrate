@@ -132,17 +132,40 @@ if [ "$VERSION" = "$LATEST_VERSION" ]; then
   exit 0
 fi
 
+# The python below loads scripts/lib from the real folder of this script. Give it an
+# absolute path: a relative $0 is not relative to the python's view, and Windows needs a
+# native path.
+_SELF="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+command -v cygpath >/dev/null 2>&1 && _SELF=$(cygpath -m "$_SELF")
+
 # Chained migration: apply each step sequentially. On a failure, print nothing to
 # stdout and exit 1: the preamble then prints the manifest, which did not change.
-MANIFEST="$MANIFEST" python3 -c "
+MANIFEST="$MANIFEST" IDSTACK_MIGRATE_SELF="$_SELF" python3 -c "
 import json, os, shutil, sys, tempfile
 
 MANIFEST = os.environ['MANIFEST']
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ['IDSTACK_MIGRATE_SELF'])), 'lib'))
+from manifest_lock import HELD_ENV, lock_exclusive
+
+# Hold the merge's lock from this read to the write, or a merge in between loses its section.
+if os.environ.get(HELD_ENV) != '1':
+    try:
+        lock = open(os.path.join(os.path.dirname(os.path.realpath(MANIFEST)), '.manifest.lock'), 'a')
+        lock_exclusive(lock)  # held until the process exits
+    except OSError as exc:
+        print(f'idstack-migrate: cannot lock the manifest {MANIFEST}: {exc}. The manifest did not change.', file=sys.stderr)
+        sys.exit(1)
+
 with open(MANIFEST) as f:
-    data = json.load(f)
+    text = f.read()
+data = json.loads(text)
 
 version = data.get('version', '')
 migrated_from = version
+if version == '$LATEST_VERSION':
+    # Another process migrated it after the version check above.
+    print(text, end='')
+    sys.exit(0)
 
 def newer(v):
     try:

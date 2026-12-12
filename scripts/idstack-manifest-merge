@@ -60,7 +60,6 @@ Exit codes:
 """
 
 import argparse
-import errno
 import json
 import os
 import re
@@ -76,11 +75,8 @@ for _stream in (sys.stdin, sys.stdout):
     if _stream:
         _stream.reconfigure(encoding="utf-8")
 
-try:
-    import fcntl
-except ImportError:  # Windows: Git Bash runs the native Python, which has msvcrt and no fcntl (#136)
-    fcntl = None
-    import msvcrt
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from manifest_lock import HELD_ENV, lock_exclusive  # noqa: E402
 
 # Whitelisted top-level sections — must match the canonical schema in
 # templates/manifest-schema.md. Adding a new section requires updating both.
@@ -150,21 +146,6 @@ def parse_args():
     if args.payload.count("-") > 1:
         parser.error('only one --payload can be "-" (stdin)')
     return args
-
-
-def lock_exclusive(f):
-    """Wait for the exclusive lock on the open file f. The process keeps it until it exits."""
-    if fcntl:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        return
-    f.seek(0)  # every writer locks the same byte, byte 0
-    while True:
-        try:
-            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)  # LK_LOCK stops after 10 tries, 1 s apart
-            return
-        except OSError as exc:
-            if exc.errno != errno.EDEADLOCK:
-                raise
 
 
 def die(code, message):
@@ -283,6 +264,7 @@ def create_manifest(manifest_path):
         stderr=subprocess.PIPE,
         universal_newlines=True,
         encoding="utf-8",
+        env=dict(os.environ, **{HELD_ENV: "1"}),  # this process holds the lock: migrate must not wait for it
     )
     if result.returncode != 0 or not os.path.isfile(manifest_path):
         die(6, f"cannot make the manifest {manifest_path!r}: {result.stderr.strip()}")
