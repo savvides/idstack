@@ -12,7 +12,7 @@
 
 ### Changed
 
-- **`/idstack:course-export` lists its packages without `unzip` (#246).** The checks after packaging now use `python3 -m zipfile`, as the packaging does. Git Bash on Windows can have no `unzip`, and then the checks failed. `test/test-skill-shell-zsh.sh` also reads the packages with `python3 -m zipfile`.
+- **idstack no longer needs `unzip` (#246, #248).** `/idstack:course-export` lists its packages with `python3 -m zipfile`, as its packaging does. `/idstack:course-import` extracts a cartridge or a SCORM package with `python3 -m zipfile`. Git Bash on Windows can have no `unzip`, and then these steps failed. Python makes no symlinks from the file, so the import no longer needs to delete them.
 - **The code comments and `CLAUDE.md` no longer name Cowork (#160).** idstack supports Claude Code only. The tools stay in `scripts/`, because claude.ai refuses a plugin with a top-level `bin/` folder. The resolve snippet still tries `${CLAUDE_SKILL_DIR}`, because Claude Code writes that token too.
 
 ### Fixed
