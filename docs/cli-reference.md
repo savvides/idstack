@@ -253,7 +253,7 @@ A section with the value `null` is treated as absent, so a step fills its defaul
 | 1.2 to 1.3 | Adds `preferences` |
 | 1.3 to 1.4 | Moves `red_team_audit.summary` to `findings_summary`, and `_import_quality_flags` to `import_metadata.quality_flag_details` |
 
-The write is atomic: a tempfile in the folder of the real file, then a rename. A symlinked manifest stays a link. From its read to its write, a migration holds the lock on `.manifest.lock` that `idstack-manifest-merge` holds, so a merge at the same time loses no section. It does not add the lock file to `.gitignore`: the next merge does that.
+The write is atomic: a tempfile in the folder of the real file, then a rename. A symlinked manifest stays a link. From its read to its write, a migration holds the lock on `.manifest.lock` that `idstack-manifest-merge` holds, so a merge at the same time loses no section. Like the merge, it lists `.manifest.lock` in the `.gitignore` in that folder (a write error only gives a warning).
 
 | Exit | Meaning |
 |------|---------|

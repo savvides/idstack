@@ -2572,6 +2572,12 @@ suite_mutation "the timeline reader reads a null dimensions" \
 # 82d. migrate writes the manifest without the merge's lock again.
 suite_mutation "migrate takes no lock" \
   scripts/idstack-migrate "if os.environ.get(HELD_ENV) != '1':" "if False:" test-manifest-merge.sh
+# 82f. merge --create no longer tells its migrate --init that it holds the lock: the merge waits for itself.
+suite_mutation "merge --create waits for its own lock" \
+  scripts/idstack-manifest-merge '        env=dict(os.environ, **{HELD_ENV: "1"}),' '' test-manifest-merge.sh
+# 82g. migrate no longer git-ignores the lock file that it makes.
+suite_mutation "migrate leaves .manifest.lock out of the .gitignore" \
+  scripts/idstack-migrate "        ignore_lock_file(lock_dir)" "        pass" test-manifest-merge.sh
 
 echo ""
 if [ "$ANCHORS_ONLY" = 1 ]; then

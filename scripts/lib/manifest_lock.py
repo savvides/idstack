@@ -6,6 +6,7 @@ wrote in between. Runs on Python 3.9.
 """
 
 import errno
+import os
 
 try:
     import fcntl
@@ -31,3 +32,13 @@ def lock_exclusive(f):
         except OSError as exc:
             if exc.errno != errno.EDEADLOCK:
                 raise
+
+
+def ignore_lock_file(lock_dir):
+    """List .manifest.lock once in lock_dir/.gitignore. Raises OSError."""
+    gi = os.path.join(lock_dir, ".gitignore")
+    with open(gi, "a+", newline="") as f:  # LF on Windows too
+        f.seek(0)
+        text = f.read()
+        if ".manifest.lock" not in text.splitlines():
+            f.write(("\n" if text and not text.endswith("\n") else "") + ".manifest.lock\n")
