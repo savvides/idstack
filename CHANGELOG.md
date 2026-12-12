@@ -12,6 +12,7 @@
 
 ### Changed
 
+- **`/idstack:course-export` lists its packages without `unzip` (#246).** The checks after packaging now use `python3 -m zipfile`, as the packaging does. Git Bash on Windows can have no `unzip`, and then the checks failed. `test/test-skill-shell-zsh.sh` also reads the packages with `python3 -m zipfile`.
 - **The code comments and `CLAUDE.md` no longer name Cowork (#160).** idstack supports Claude Code only. The tools stay in `scripts/`, because claude.ai refuses a plugin with a top-level `bin/` folder. The resolve snippet still tries `${CLAUDE_SKILL_DIR}`, because Claude Code writes that token too.
 
 ### Fixed

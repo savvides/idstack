@@ -251,7 +251,7 @@ PY
   b=$(block course-export 'course-export.imscc"' "<export folder>=.idstack/exports/demo-course")
   out=$(run "$P/exp" "$b")
   check "[$sh] course-export writes course-export.imscc into the export folder" \
-    "unzip -l '$P/exp/.idstack/exports/demo-course/course-export.imscc' | grep -q imsmanifest.xml"
+    "python3 -m zipfile -l '$P/exp/.idstack/exports/demo-course/course-export.imscc' | grep -q imsmanifest.xml"
   check "[$sh] course-export removes the staging folder after packaging" \
     "[ ! -d '$P/exp/.idstack/exports/demo-course/.imscc-staging' ]"
   # A missing manifest must fail loudly and keep nothing half-made.
@@ -280,7 +280,7 @@ PY
   b=$(block course-export 'scorm-export.zip"' "<export folder>=.idstack/exports/demo-course")
   run "$P/exp" "$b" >/dev/null
   check "[$sh] course-export writes scorm-export.zip with the content folder" \
-    "unzip -l '$P/exp/.idstack/exports/demo-course/scorm-export.zip' | grep -q content/module-01.html"
+    "python3 -m zipfile -l '$P/exp/.idstack/exports/demo-course/scorm-export.zip' | grep -q content/module-01.html"
 
   # Canvas: settings file, then API blocks in later shells read it.
   mkdir -p "$P/canvas"
