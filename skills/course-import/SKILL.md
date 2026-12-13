@@ -589,11 +589,13 @@ This skill draws primarily from Domain 10 (Online Course Quality) and Domain 2
 - Well-planned, well-designed courses enhance learning outcomes [Online-13] [T3].
   Quality review starts at import, not after. Detecting structural gaps early
   saves redesign time later.
-- Constructive alignment (objectives -> activities -> assessments) is the single
-  most important structural property of a course [Alignment-1] [T5]. The import
+- Constructive alignment (objectives -> activities -> assessments) is a core
+  structural property of a course [Alignment-1] [T5]. The import
   should detect alignment (or its absence) from the source data.
 - The revised Bloom's taxonomy (Anderson & Krathwohl) classifies objectives on
-  two dimensions: knowledge type and cognitive process [Alignment-7] [T4].
+  two dimensions: knowledge type and cognitive process. In a study of biology
+  assessment items, the two dimensions were related, not independent
+  [Alignment-12] [T4].
   Pre-classification during import saves time for /idstack:learning-objectives.
 
 ## Evidence Tier Key
@@ -1470,23 +1472,24 @@ flags problems visible in the structural data alone.
 - Count modules vs modules with stated objectives. Flag if < 50% have objectives:
   "⚠ {X} of {Y} modules have no stated learning objectives [Alignment-1] [T5]"
 - Count assessments with rubrics vs without. Flag if < 25% have rubrics:
-  "⚠ {X} of {Y} assessments have no rubric [Assessment-8] [T1]"
+  "⚠ {X} of {Y} assessments have no rubric [Assessment-19] [T1]"
 - Check for discussion/collaborative activities. Flag if zero:
-  "⚠ No discussion or collaborative activities found — social presence gap risk
-  [Online-15] [T4]"
+  "⚠ No discussion or collaborative activities found. Interaction activities in
+  distance courses increase achievement [Online-25] [T1]"
 - Check for accessibility info. Flag if none:
   "⚠ No accessibility information found for course materials [Access-1] [T5]"
-- Check for learner support resources. Flag if none:
-  "⚠ idstack found no learner support section (tutoring, office hours, tech support)
-  [Online-3] [T5]"
+- Check for learner support resources. If none, write this in the Limitations
+  section, because no reference in the evidence base gives a citation for it:
+  "idstack found no learner support section (tutoring, office hours, tech support)."
 
 **Alignment flags:**
 - If objectives exist AND assessments exist but no clear mapping between them:
   "⚠ The course has objectives and assessments, but idstack found no alignment matrix between them
   [Alignment-1] [T5]"
 - If all assessments are the same type (e.g., all quizzes):
-  "⚠ All {X} assessments are {type}. idstack recommends different assessment types for different
-  Bloom's levels [Assessment-10] [T1]"
+  "⚠ All {X} assessments are {type}. idstack recommends that you test each objective at its
+  Bloom's level. Higher-order quiz questions improve higher-order test results, and fact
+  questions do not [Alignment-14] [T1]"
 
 **Assessment feedback flags:**
 - If quizzes are auto-graded with no indication of elaborated feedback:
@@ -1573,7 +1576,7 @@ Assign ILO IDs: ILO-1, ILO-2, etc.
 
 **Step review:** do the Step Review in the preamble. Section: `## Bloom's classification`. Columns: `ID | Objective | Knowledge | Process | Confidence | Justification | Evidence`.
 
-Write one row for each objective. Write the Confidence as `high` or `ambiguous`. Cite `[Alignment-7] [T4]` for a high-confidence row and `[Alignment-12] [T4]` for an ambiguous row. Before the table, write one sentence: all classifications have the status "imported-unverified", and `/idstack:learning-objectives` checks the Bloom's levels and the alignment with activities and assessments.
+Write one row for each objective. Write the Confidence as `high` or `ambiguous`. Cite `[Alignment-12] [T4]` for each row: a verb alone does not classify an objective, so each classification is provisional. Before the table, write one sentence: all classifications have the status "imported-unverified", and `/idstack:learning-objectives` checks the Bloom's levels and the alignment with activities and assessments.
 
 If the import found no objectives, do not do this Step Review. Write this result in the Limitations section.
 
@@ -1828,7 +1831,7 @@ The merge tool replaces only the named top-level sections, preserves every other
       "motivation_factors": [],
       "demographics": "",
       "access_constraints": [],
-      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. Prior knowledge is the primary differentiator."
+      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. idstack uses prior knowledge level to differentiate instruction."
     },
     "training_justification": {
       "justified": true,
