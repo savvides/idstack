@@ -72,8 +72,14 @@ python3 test/test-moodle-import.py      # Tests for scripts/idstack-moodle-impor
                                         # recorded from Moodle 4.5 in test/fixtures/moodle/ (see its README). smoke-test also runs them
 python3 test/check-evidence-cards.py . # Verifies landing page evidence cards match evidence/references.md: titles, data-tiers,
                                        # the aria-label shares and tier ranges. Fails on a card that shows a number of studies
-python3 test/check-citation-tiers.py . # Verifies each [Code-N] [Tn] in skills, templates, README and landing page has its references.md tier
+python3 test/check-citation-tiers.py . # Verifies each [Code-N] [Tn] in skills, templates, README, landing page and docs/*.md has its references.md tier
 python3 test/test-citation-tiers.py   # check-citation-tiers.py unit tests: comma lists, line-split citations (smoke-test also runs them)
+python3 test/check-references.py .    # Verifies each references.md entry has the full form and an identifier (doi:, isbn:, or url: on an
+                                      # allowed host), unique codes, and one tier for a paper listed in two domains (smoke-test runs it)
+python3 test/test-verify-references.py # verify-references.py unit tests on recorded Crossref responses in test/fixtures/crossref/ (smoke-test runs them)
+python3 test/verify-references.py .   # NETWORK: checks each doi: against Crossref (OpenAlex when Crossref has none): first author,
+                                      # year, title, retraction. Exit 1 = a wrong entry, 3 = a lookup failed. Not a PR check:
+                                      # .github/workflows/verify-references.yml runs it weekly and on demand
 python3 test/check-doc-accuracy.py .   # Verifies version strings, the schema version, that each scripts/ path in README exists and,
                                        # outside scripts/lib/, is executable, and that each test/*.sh, *.py and *.js file named in CLAUDE.md and CONTRIBUTING.md exists
                                        # Also checks the landing page: one h1, title and description length, equal titles, no keywords tag,
@@ -227,7 +233,7 @@ Logic used by more than one script — or that deserves a unit test — lives in
 
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` output into idstack's own entry
 - `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
-- `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations and the tiers in `evidence/references.md`. Imported by `scripts/idstack-report-section` and `test/check-citation-tiers.py`
+- `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
 
 Atomic file writes (manifest, reports, learnings): `mkstemp` in the directory of `os.path.realpath(target)`, then `shutil.copymode`, then `os.replace` onto the real path. Create the tempfile inside the `try`; on failure exit non-zero with the target unchanged.
 
@@ -256,9 +262,9 @@ Every recommendation in a skill must cite its evidence tier using domain codes f
 
 | Tier | Meaning |
 |------|---------|
-| T1 | Meta-analyses, RCTs |
+| T1 | RCTs, meta-analyses of interventions |
 | T2 | Quasi-experimental with controls |
-| T3 | Systematic reviews of mixed evidence |
+| T3 | Systematic reviews, correlational meta-analyses |
 | T4 | Observational, no comparison group |
 | T5 | Expert opinion, theoretical frameworks |
 
@@ -268,7 +274,10 @@ Format: `[DomainCode-Number] [Tier]` (e.g., `[Alignment-14] [T1]`). Stronger evi
 
 Editing `evidence/references.md`:
 - Do not write a specific number of studies (a total, a count for a domain or a tier, or a count of new references) in documentation or site copy: the README, `DESIGN.md`, `CHANGELOG.md`, `docs/`. A literature review changes the numbers. Write "peer-reviewed studies" or link to `evidence/references.md`.
-- Add each new reference with the next free number in its domain. Never renumber or reuse a number.
+- Add each new reference with the next free number in its domain. Never renumber or reuse a number. A removed reference keeps its number retired.
+- Write each entry as `- [Code-N] Authors (YYYY). Title. *Venue*. doi:10.x/y. Tn`. The identifier goes before the tier, because every parser reads the tier at the end of the line. Use `isbn:` for a book, and `url:` only for a standard or an ERIC record (`check-references.py` has the host list). Write the year that Crossref gives (online or print), and a title that is the start of the Crossref title.
+- Before you merge a new or changed entry, run `python3 test/verify-references.py .` (network). It must exit 0.
+- Give a tier from the study design, not from the word "meta-analysis": T1 is an RCT, or a meta-analysis of intervention studies with learning outcome measures. A meta-analysis that pools correlations or test data is T3. It shows an association, not that a design change causes learning.
 - When a tier changes, update every `[Code-N] [Tn]` that cites it, then run `scripts/idstack-gen-skills`. If a grouped citation (`[A] [B] [T1]`) now has mixed tiers, split it (`[A] [T1] [B] [T2]`).
 - `check-citation-tiers.py` does not scan `extension/`. `test/test-evidence-labels.mjs` (run by `test-extension.sh`) checks the codes and tiers in `extension/shared/prompts.js`, `extension/background/parser-helper.js` (the demo findings) and `extension/shared/evidence-base.js`.
 - The landing page and the share card give no number of studies, and `check-doc-accuracy.py` fails on one. `docs/og-image.png` is a screenshot of `docs/og-template.html`: after you change the template, render the image again with the command in its header comment. The README evidence table has a hand-typed tier range for each of 7 domains, and no count of studies. `check-evidence-cards.py` checks only the per-domain cards: the per-tier counts in `data-tiers` (and their sum), the shares in the bar's `aria-label` and the tier range. When a domain gains a reference, update its `data-tiers`, `aria-label`, bar width and segment widths.

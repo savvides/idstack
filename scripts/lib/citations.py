@@ -15,6 +15,12 @@ SEP = r"[^\S\n]*(?:,[^\S\n]*)?(?:\n[^\S\n]*)?"
 # One or more codes, then one or more tiers.
 GROUP_RE = re.compile(r"((?:\[[A-Z][A-Za-z]*-\d+\]" + SEP + r")+)((?:\[T[1-5]\]" + SEP + r")+)")
 TIER_RE = re.compile(r"T[1-5]")
+# The full entry form that test/check-references.py requires:
+# "- [Code-N] Authors (YYYY). Title. *Venue*. doi:10.x/y. Tn"
+ENTRY_RE = re.compile(
+    r"^- \[(?P<code>[A-Za-z]+-\d+)\] (?P<authors>.+?) \((?P<year>\d{4})\)\. "
+    r"(?P<title>.+?)\.? \*(?P<venue>.+)\*[^*]*? "
+    r"(?P<id>(?:doi|isbn|url):\S+)\. (?P<tier>T[1-5])\s*$")
 
 
 def load_refs(path):
@@ -25,6 +31,17 @@ def load_refs(path):
         if m:
             refs[m.group(1)] = m.group(2)
     return refs
+
+
+def parse_entries(path):
+    """Return [(line_no, line, match-or-None)] for each "- [Code-N]" line in references.md."""
+    out = []
+    with io.open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if line.startswith("- ["):
+                line = line.rstrip("\n")
+                out.append((n, line, ENTRY_RE.match(line)))
+    return out
 
 
 def check_evidence(cell, refs):

@@ -1,0 +1,77 @@
+{
+ "status": "ok",
+ "message": {
+  "published-print": {
+   "date-parts": [
+    [
+     2017,
+     6
+    ]
+   ]
+  },
+  "DOI": "10.3102/0034654316689306",
+  "title": [
+   "Rethinking the Use of Tests: A Meta-Analysis of Practice Testing"
+  ],
+  "author": [
+   {
+    "given": "Olusola O.",
+    "family": "Adesope"
+   },
+   {
+    "given": "Dominic A.",
+    "family": "Trevisan"
+   }
+  ],
+  "published-online": {
+   "date-parts": [
+    [
+     2017,
+     2,
+     1
+    ]
+   ]
+  },
+  "updated-by": [
+   {
+    "DOI": "10.3102/0034654317700823",
+    "type": "correction",
+    "label": "Correction",
+    "source": "publisher",
+    "updated": {
+     "date-parts": [
+      [
+       2017,
+       3,
+       15
+      ]
+     ],
+     "date-time": "2017-03-15T00:00:00Z",
+     "timestamp": 1489536000000
+    }
+   }
+  ],
+  "container-title": [
+   "Review of Educational Research"
+  ],
+  "subtitle": [],
+  "issued": {
+   "date-parts": [
+    [
+     2017,
+     2,
+     1
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2017,
+     2,
+     1
+    ]
+   ]
+  }
+ }
+}
