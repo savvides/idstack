@@ -63,19 +63,20 @@ skill. Every recommendation you make references these findings.
 
 - **Elaborated feedback produces larger learning gains than correctness feedback.**
   Feedback that explains WHY an answer is correct or incorrect, provides worked
-  examples, or offers strategic guidance significantly outperforms simple right/wrong
-  feedback. This is one of the most consistently replicated findings in educational research
-  [Assessment-8] [T1] (Wisniewski, Zierer & Hattie, 2020).
+  examples, or offers strategic guidance outperforms simple right/wrong feedback.
+  This result comes from computer-based environments [Assessment-10] [T1]. Across
+  feedback research, the effect of feedback changes with the information it gives,
+  and the results of the studies are very different [Assessment-8] [T1] (Wisniewski,
+  Zierer & Hattie, 2020).
 
 - **Elaborated feedback in computer-based environments is more effective for
   higher-order outcomes.** For assessments targeting analyze, evaluate, or create
-  levels, elaborated feedback is not just better — it is necessary. Correctness
-  feedback alone is insufficient for complex cognitive tasks [Assessment-10] [T1].
+  levels, the advantage of elaborated feedback over correctness feedback is largest
+  [Assessment-10] [T1].
 
 - **Peer assessment improves performance.** Students who engage in peer assessment
-  perform better than those receiving no assessment, teacher-only assessment, or
-  self-assessment alone. The act of evaluating peer work develops evaluative judgment
-  — a metacognitive skill that transfers across tasks [Assessment-14] [T1].
+  perform better than those receiving no assessment or teacher-only assessment. The
+  difference from self-assessment was not significant [Assessment-14] [T1].
 
 - **Nicol & Macfarlane-Dick's 7 principles of good feedback practice** provide the
   design framework for all feedback in this skill [Assessment-9] [T5]:
@@ -87,10 +88,10 @@ skill. Every recommendation you make references these findings.
   6. Provide opportunities to close the gap between current and desired performance
   7. Use feedback to improve teaching
 
-- **Formative assessment positively impacts learning.** Student-initiated formative
-  assessment (self-testing, practice quizzes, seeking feedback) produces the largest
-  effects. Teacher-initiated formative assessment is also effective but less powerful
-  than student-driven approaches [Assessment-2] [T1].
+- **Formative assessment positively impacts learning.** In a meta-analysis of
+  studies from Turkey, student-initiated formative feedback had the largest effect
+  (d = 1.16). Adult-initiated formative feedback had a medium effect (d = 0.69)
+  [Assessment-2] [T1].
 
 - **A digital formative assessment tool improved achievement and student
   motivation in a randomized experiment.** The tool gave feedback to students,
@@ -98,9 +99,7 @@ skill. Every recommendation you make references these findings.
   mathematics [Assessment-12] [T1].
 
 - **Constructive alignment is non-negotiable.** Assessments MUST measure what the
-  objectives state, at the cognitive level the objectives state. Misalignment between
-  ILO Bloom's level and assessment Bloom's level is the single most common and most
-  fixable problem in course design [Alignment-1] [T5].
+  objectives state, at the cognitive level the objectives state [Alignment-1] [T5].
 
 ---
 
@@ -212,7 +211,7 @@ Make one row for each objective. Use the IDs `ILO-1`, `ILO-2` and so on. Ask the
   - **Untested ILOs** — an ILO has no rubric criterion measuring it.
   - **Orphaned criteria** — a rubric criterion doesn't measure any stated ILO.
   - **Missing rubric** — an assessment has weight ≥10% but no rubric.
-  - **No elaborated feedback** — auto-graded MCQ-only assessments without elaborated feedback opportunities. [Assessment-8] [T1]
+  - **No elaborated feedback** — auto-graded MCQ-only assessments without elaborated feedback opportunities. [Assessment-10] [T1]
 - ✅ Output: three reviewed tables (inventory, rubric alignment audit, audit actions), plus 1-3 rubric-improvement recommendations. If `learning_objectives.ilos` is empty, step 0 first adds a fourth reviewed table, `## Learning objectives`.
 - ❌ Does NOT generate new rubrics or new assessments unless the user explicitly says "design more."
 
@@ -269,14 +268,14 @@ Make one row for each assessment, with the IDs `A-1`, `A-2` and so on. In the Ju
 **Flag misalignments.** If the user selects "Change a row" and asks for an assessment type that does not match
 the ILO's cognitive level, flag it directly:
 
-"You asked for multiple-choice for ILO-X, which targets '[evaluate]'. Multiple-choice
-primarily measures recognition and recall (remember level). This causes a constructive
-alignment gap. You cannot know if students can evaluate, because the test measures
-only if they can recognize.
+"You asked for multiple-choice for ILO-X, which targets '[evaluate]'. In a
+multiple-choice item, students select an answer. They do not produce the work that
+the objective states. This causes a constructive alignment gap. You cannot know if
+students can evaluate, because the test shows only if they can select the correct
+option.
 
 idstack recommends: [aligned alternatives]. Do you want to change the format, or keep
-multiple-choice? Multiple-choice measures a lower cognitive level than the objective
-states."
+multiple-choice? Multiple-choice does not show the work that the objective states."
 
 Do not silently accept misaligned choices. Tell the evidence in the words above, let
 the user decide, and record their decision. Put the citation [Alignment-1] [T5] in
@@ -311,33 +310,37 @@ Do one Step Review for each rubric, with the assessment ID and title in the head
 ### Step 3: Feedback Strategy Design
 
 For each assessment, design a feedback strategy grounded in Nicol's 7 principles
-[Assessment-9] [T5] and the elaborated feedback evidence [Assessment-8] [T1].
+[Assessment-9] [T5] and the elaborated feedback evidence [Assessment-10] [T1].
 
 **For each assessment, specify:**
 
 **Feedback type:**
 - **Elaborated** — Explain WHY the response is correct/incorrect, provide worked
   examples or strategic guidance. Use for all assessments targeting apply or higher.
-  Evidence: elaborated feedback produces significantly larger learning gains than
-  correctness-only feedback [Assessment-8] [T1].
+  Evidence: in computer-based environments, elaborated feedback produces larger
+  learning gains than correctness-only feedback [Assessment-10] [T1].
 - **Correctness** — Right/wrong with correct answer shown. Acceptable ONLY for
   remember-level assessments as a low-stakes self-check. Even then, elaborated
   feedback is preferable [Assessment-10] [T1].
-- **Peer** — Students evaluate each other's work using the rubric. Develops evaluative
-  judgment. Evidence: peer assessment improves performance vs. teacher-only or
-  self-assessment [Assessment-14] [T1].
+- **Peer** — Students evaluate each other's work using the rubric. Evidence: peer
+  assessment improves performance vs. no assessment or teacher-only assessment
+  [Assessment-14] [T1].
 - **Self-assessment** — Students evaluate their own work against criteria before
-  submission. Best used in combination with peer or teacher feedback, not alone.
+  submission. Peer assessment did not have a significantly larger effect than
+  self-assessment [Assessment-14] [T1]. You can use it with peer or teacher feedback.
 
 **Feedback timing:**
-- **Immediate** — During or right after the task. Best for formative assessments,
-  practice quizzes, and low-stakes activities. Enables correction before
-  misconceptions consolidate.
-- **Delayed** — After a reflection period. Best for summative assessments where you
-  want students to self-assess first. Combine with a self-assessment prompt: "Before
-  you see my feedback, rate your own work against the rubric."
-- **Iterative** — Draft, feedback, revision, final submission. The most powerful
-  approach for complex tasks [Assessment-9] [T5]. The revision cycle IS the learning.
+- **Immediate** — During or right after the task. Use it for formative assessments,
+  practice quizzes, and low-stakes activities. In classroom studies with real
+  quizzes, immediate feedback was usually more effective than delayed feedback
+  [Assessment-31] [T1].
+- **Delayed** — After a reflection period. Use it for summative assessments when you
+  want students to self-assess first. In computer-based studies, delayed feedback
+  had smaller effects [Assessment-10] [T1]. Combine with a self-assessment prompt:
+  "Before you see my feedback, rate your own work against the rubric."
+- **Iterative** — Draft, feedback, revision, final submission. Use it for complex
+  tasks. It gives students an opportunity to close the gap between current and
+  desired performance [Assessment-9] [T5].
 
 **Nicol's 7 principles application:**
 
@@ -370,18 +373,22 @@ and close performance gaps before they matter [Assessment-9] [T5].
   cognitive level as the summative assessment. If the summative requires "analyze,"
   the checkpoint must also require analysis — not just recall of analysis steps.
 - **When:** Spaced before the summative assessment. Not the night before. Early
-  enough that students can act on the feedback and close gaps.
-- **Feedback type:** Immediate and elaborated whenever possible. Automated feedback
-  is acceptable for remember/understand levels. Higher levels need human or
-  structured peer feedback [Assessment-10] [T1].
+  enough that students can act on the feedback and close gaps. In classroom studies,
+  distributed practice gave better learning than massed practice [CogLoad-24] [T1].
+- **Feedback type:** Immediate and elaborated whenever possible. In computer-based
+  studies, elaborated feedback was probably the most effective type for lower-order
+  and higher-order outcomes [Assessment-32] [T1]. For higher levels, idstack
+  recommends that you give elaborated feedback. In computer-based studies,
+  elaborated feedback was more effective than correctness feedback, particularly
+  for higher-order outcomes [Assessment-10] [T1].
 - **Purpose:** Close the gap between current and desired performance
   [Assessment-9] [T5]. Each checkpoint should give students evidence of where they
   stand relative to the rubric criteria.
 
 **Student-initiated formative assessment:**
 Where possible, design checkpoints that students can initiate on their own (practice
-quizzes, self-assessment checklists, peer study groups). Evidence shows student-initiated
-formative assessment produces the largest learning effects [Assessment-2] [T1].
+quizzes, self-assessment checklists, peer study groups). A meta-analysis of studies from
+Turkey found the largest effect for student-initiated formative feedback [Assessment-2] [T1].
 
 **Step review:** do the Step Review in the preamble. Section: `## Formative checkpoints`. Columns: `ID | Before | Checkpoint | Timing | Format | Feedback | Justification | Evidence`.
 

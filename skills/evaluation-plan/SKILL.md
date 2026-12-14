@@ -585,7 +585,7 @@ Use these findings as decision rules:
 
 - **Start from the results, not from the survey.** Plan from the result that the
   organization wants, back to the behavior, the learning and the reaction
-  [Evaluation-5] [T5] [Evaluation-3] [T5].
+  [Evaluation-5] [T5].
 - **Satisfaction does not show learning.** How much learners liked a course has almost
   no relation to what they learned or to what they do later. Questions about how useful
   the course is for the job predict transfer better [Evaluation-23] [T3].
