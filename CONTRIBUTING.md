@@ -84,7 +84,7 @@ Any Python embedded in `templates/preamble.md` or a skill body has to parse on P
 Logic used by more than one script — or worth a unit test — belongs in `scripts/lib/`, loaded by its callers rather than copy-pasted:
 
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` down to idstack's own entry
-- `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations and the tiers in `evidence/references.md`. Imported by `scripts/idstack-report-section` and `test/check-citation-tiers.py`
+- `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
 
 Point the test at the shipped file, never at a copy of the logic. The version classifier drifted across three PRs while a mirrored copy inside its own test kept passing green.
 
@@ -116,9 +116,9 @@ Every recommendation must cite its evidence tier:
 
 | Tier | Meaning |
 |------|---------|
-| T1 | Meta-analyses, RCTs |
+| T1 | RCTs, meta-analyses of interventions |
 | T2 | Quasi-experimental with controls |
-| T3 | Systematic reviews of mixed evidence |
+| T3 | Systematic reviews, correlational meta-analyses |
 | T4 | Observational, no comparison group |
 | T5 | Expert opinion, theoretical frameworks |
 
@@ -165,8 +165,11 @@ Every suite below runs in CI (`.github/workflows/test.yml`) on every pull reques
 | `test/test-rendered-landing.js` | Renders `docs/index.html` in headless Chrome across 11 widths and asserts the rendered outcome: no horizontal scroll, 44px touch targets, breakpoint column counts, sticky nav. Catches regressions the text suite cannot see (selector lists, `@container`, nested or print-only media queries, a `<style>` inside an HTML comment). Skips loudly with no browser |
 | `test/test-responsive-landing.js` | Responsive and mobile-ergonomics invariants for `docs/index.html` — fluid tokens, notch-safe gutters, breakpoint-scoped rules, touch targets. Runs on node, via `smoke-test.sh` |
 | `python3 test/check-evidence-cards.py .` | Verifies that each domain row in the landing page's evidence index matches `evidence/references.md`: the per-tier counts (the tier-mix bar's `data-tiers`), the shares in the bar's `aria-label` and the tier range. It fails on a row that shows a number of studies. It also fails when the number of rows differs from the number of domains |
-| `python3 test/check-citation-tiers.py .` | Verifies that each `[Code-N] [Tn]` citation in the skill templates, `templates/`, README and landing page states the tier that `evidence/references.md` gives that code. `test/smoke-test.sh` runs it |
+| `python3 test/check-citation-tiers.py .` | Verifies that each `[Code-N] [Tn]` citation in the skill templates, `templates/`, README, landing page and `docs/*.md` states the tier that `evidence/references.md` gives that code. `test/smoke-test.sh` runs it |
 | `python3 test/test-citation-tiers.py` | `test/check-citation-tiers.py` on small test repos: codes with commas between them, a citation that a line break splits, and a blank line that ends a citation. `test/smoke-test.sh` runs it |
+| `python3 test/check-references.py .` | Verifies that each `evidence/references.md` entry has the full form and an identifier (`doi:`, `isbn:`, or `url:` on an allowed host), that each code is unique and in its domain, and that a paper listed in two domains has one tier. `test/smoke-test.sh` runs it |
+| `python3 test/test-verify-references.py` | `test/verify-references.py` on the recorded Crossref and OpenAlex responses in `test/fixtures/crossref/`: a match, a wrong year, author or title, a correction (passes), a retraction (fails), and a Crossref 404. No network. `test/smoke-test.sh` runs it |
+| `python3 test/verify-references.py .` | Network. Checks each `doi:` in `evidence/references.md` against Crossref, or OpenAlex when Crossref has no record: first author, year, title and retraction notices. Exit 1 is a wrong entry and 3 is a failed lookup. Not a PR check: `.github/workflows/verify-references.yml` runs it weekly and on demand. Run it before you merge a change to `references.md` |
 | `python3 test/test-canvas-diff.py` | `scripts/idstack-canvas-diff`: each dry-run state on the Canvas fixtures in `test/fixtures/canvas/`, the proposal checks, and that each request is a GET with the token on stdin. `test/smoke-test.sh` runs it |
 | `python3 test/test-report-section.py` | `scripts/idstack-report-section`: `init`, `check`, `append`, `approve` and `finish`. `test/smoke-test.sh` runs it |
 | `python3 test/test-ste-check.py` | `scripts/idstack-ste-check`: each rule that it examines, the text that it does not examine, and the clean fixtures in `test/fixtures/ste/`. `test/smoke-test.sh` runs it |

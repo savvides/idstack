@@ -16,7 +16,7 @@ Codes can have commas between them ("[A-1], [B-2] [T1]"), and one line break
 can come between two items of a citation. A blank line ends it. Each [Code-N] must also be an entry
 in references.md.
 
-Scope: skills/*/SKILL.md.tmpl, templates/, README.md and docs/index.html. The
+Scope: skills/*/SKILL.md.tmpl, templates/, README.md, docs/index.html and docs/*.md. The
 generated SKILL.md files are left out (they repeat the templates, and
 smoke-test keeps them fresh). test/test-evidence-labels.mjs checks extension/.
 
@@ -43,6 +43,7 @@ def sources(root):
     paths = glob.glob(os.path.join(root, "skills", "*", "SKILL.md.tmpl"))
     paths += glob.glob(os.path.join(root, "templates", "**", "*"), recursive=True)
     paths += [os.path.join(root, "README.md"), os.path.join(root, "docs", "index.html")]
+    paths += glob.glob(os.path.join(root, "docs", "*.md"))
     return sorted(p for p in paths if os.path.isfile(p))
 
 

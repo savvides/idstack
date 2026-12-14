@@ -83,9 +83,9 @@ Restrained. Two-color annotation set (rust + prussian blue) for primary marks; t
 
 | Token | Hex | Tier |
 |---|---|---|
-| `--tier-1` | `#2f7a4a` | T1 — Meta-analyses, RCTs (heaviest weight, deepest color) |
+| `--tier-1` | `#2f7a4a` | T1 — RCTs, meta-analyses of interventions (heaviest weight, deepest color) |
 | `--tier-2` | `#2864a8` | T2 — Quasi-experimental with controls |
-| `--tier-3` | `#a87726` | T3 — Systematic reviews of mixed evidence |
+| `--tier-3` | `#a87726` | T3 — Systematic reviews, correlational meta-analyses |
 | `--tier-4` | `#b35a1f` | T4 — Observational without comparison |
 | `--tier-5` | `#6b6b6b` | T5 — Expert opinion (lightest, grey to evoke weakness) |
 

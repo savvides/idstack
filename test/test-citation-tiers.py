@@ -46,6 +46,16 @@ class CitationTierTest(unittest.TestCase):
         proc = self.check('One [Alpha-1] [T1]. Two [Beta-2] [T5].\n')
         self.assertEqual(proc.returncode, 0, proc.stdout)
 
+    def test_wrong_tier_in_a_docs_page_fails(self):
+        # docs/frameworks.md cited codes that no check read.
+        self.check('')
+        os.makedirs(os.path.join(self.root, 'docs'))
+        with open(os.path.join(self.root, 'docs', 'guide.md'), 'w', encoding='utf-8') as f:
+            f.write('A claim [Beta-2] [T1].\n')
+        proc = run_checker(self.root)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn('guide.md:1: [Beta-2] is T5 in evidence/references.md, not T1', proc.stdout)
+
     def test_wrong_tier_on_one_line_fails(self):
         proc = self.check('Text [Beta-2] [T1].\n')
         self.assertEqual(proc.returncode, 1)

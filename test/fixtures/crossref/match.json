@@ -1,0 +1,50 @@
+{
+ "status": "ok",
+ "message": {
+  "DOI": "10.3389/fpsyg.2019.03087",
+  "title": [
+   "The Power of Feedback Revisited: A Meta-Analysis of Educational Feedback Research"
+  ],
+  "author": [
+   {
+    "given": "Benedikt",
+    "family": "Wisniewski"
+   },
+   {
+    "given": "Klaus",
+    "family": "Zierer"
+   }
+  ],
+  "published-online": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     22
+    ]
+   ]
+  },
+  "container-title": [
+   "Frontiers in Psychology"
+  ],
+  "subtitle": [],
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     22
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     1,
+     22
+    ]
+   ]
+  }
+ }
+}

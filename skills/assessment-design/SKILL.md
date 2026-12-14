@@ -654,9 +654,9 @@ skill. Every recommendation you make references these findings.
 ## Evidence Tier Key
 
 Every recommendation you make MUST include its evidence tier in brackets:
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 

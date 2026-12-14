@@ -597,9 +597,9 @@ of the idstack evidence synthesis. Key findings encoded in this skill:
 ## Evidence Tier Key
 
 Every recommendation you make MUST include its evidence tier in brackets:
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 
@@ -792,7 +792,7 @@ Then run the finish command of the Step Review. Then write the manifest as Step 
 
 **Step review:** do the Step Review in the preamble. Section: `## Organizational analysis`. Columns: `ID | Item | Finding | Justification | Evidence`.
 
-Write one row for each item, with the IDs `O-1` to `O-7`: problem, stakeholders, current state, desired state, gap type, training decision (with the confidence, for example "Justified, confidence 8/10") and alternatives. Cite `[Needs-8] [T3]` for O-1, O-5 and O-6, or `[Needs-13] [T1]` for O-5 when the gap is environmental. Cite `[Needs-12] [T3]` for O-2 to O-4 and `[Needs-16] [T3]` for O-7.
+Write one row for each item, with the IDs `O-1` to `O-7`: problem, stakeholders, current state, desired state, gap type, training decision (with the confidence, for example "Justified, confidence 8/10") and alternatives. Cite `[Needs-8] [T3]` for O-1, O-5 and O-6, or `[Needs-13] [T3]` for O-5 when the gap is environmental. Cite `[Needs-12] [T3]` for O-2 to O-4 and `[Needs-16] [T3]` for O-7.
 
 In audit-existing mode, do not write the training-decision and alternatives rows. The Limitations section tells that idstack did not use the decision gate. If the user continued after idstack recommended against training, write the reason of the user in the Finding cell of the training-decision row. In design-new mode, the manifest `training_justification` object uses the approved rows.
 
@@ -829,7 +829,7 @@ served by reference materials or job aids rather than formal instruction [T3].
 
 **Step review:** do the Step Review in the preamble. Section: `## Task analysis`. Columns: `ID | Task | Frequency | Criticality | Difficulty | Priority | Justification | Evidence`.
 
-Write one row for each task, with the task IDs. Write the Priority as `Core` or `Reference`, from the prioritization logic above, and cite `[Needs-8] [T3]` for it. In the same section, write a second table with the columns `ID | Item | Type | Justification | Evidence`. Write one row for each prerequisite and each tool, with the IDs `P-1`, `P-2` and so on. Write the Type as `prerequisite` or `tool`. Cite `[Learner-21] [T1]` for a prerequisite and `[Needs-13] [T1]` for a tool.
+Write one row for each task, with the task IDs. Write the Priority as `Core` or `Reference`, from the prioritization logic above, and cite `[Needs-8] [T3]` for it. In the same section, write a second table with the columns `ID | Item | Type | Justification | Evidence`. Write one row for each prerequisite and each tool, with the IDs `P-1`, `P-2` and so on. Write the Type as `prerequisite` or `tool`. Cite `[Learner-21] [T3]` for a prerequisite and `[Needs-13] [T3]` for a tool.
 
 ---
 
@@ -880,7 +880,7 @@ not support them. Prior knowledge is the primary differentiator."
 
 **Step review:** do the Step Review in the preamble. Section: `## Learner analysis`. Columns: `ID | Item | Finding | Justification | Evidence`.
 
-Write one row for each item, with the IDs `L-1` to `L-4`: prior knowledge, motivation, demographics and access constraints. Cite `[Learner-21] [T1]` for prior knowledge, `[CogLoad-9] [T4]` for motivation, `[Learner-16] [T1]` for demographics and `[Access-10] [T1]` for access constraints.
+Write one row for each item, with the IDs `L-1` to `L-4`: prior knowledge, motivation, demographics and access constraints. Cite `[Learner-21] [T3]` for prior knowledge, `[CogLoad-9] [T4]` for motivation, `[Learner-16] [T1]` for demographics and `[Access-10] [T1]` for access constraints.
 
 ---
 

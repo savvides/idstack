@@ -172,6 +172,13 @@ $TIER_DRIFT"
   # A clean repo proves nothing about a form the checker cannot see. These tests
   # give it codes separated by commas and a citation that a line break splits.
   check "citation-tier checker unit tests pass" "python3 '$IDSTACK_DIR/test/test-citation-tiers.py'"
+  # Each entry needs a DOI (or an ISBN or allowed URL), so that
+  # verify-references.py can check it against Crossref. That check needs the
+  # network and runs weekly; its unit tests here use recorded responses.
+  check "references.md entries have the full form and an identifier" \
+    "python3 '$IDSTACK_DIR/test/check-references.py' '$IDSTACK_DIR'"
+  check "reference verifier unit tests pass (recorded Crossref responses)" \
+    "python3 '$IDSTACK_DIR/test/test-verify-references.py'"
 fi
 
 check "doc accuracy check passes" "python3 '$IDSTACK_DIR/test/check-doc-accuracy.py' '$IDSTACK_DIR'"

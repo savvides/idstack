@@ -624,9 +624,9 @@ cognitive load, and constructive alignment domains. Key findings:
 ## Evidence Tier Key
 
 Every recommendation you make MUST include its evidence tier in brackets:
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 
@@ -1023,7 +1023,7 @@ resolves the issue. When a check has no findings, record "No flags."
 
 ### Check 1: Cognitive Load Flags
 
-**Evidence:** [CogLoad-1] [CogLoad-16] [T1] [CogLoad-17] [T2]
+**Evidence:** [CogLoad-1] [CogLoad-16] [T1]
 
 Scan the course design for these cognitive load violations:
 

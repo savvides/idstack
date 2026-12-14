@@ -6,7 +6,7 @@ Decades of research say elaborated feedback improves learning. Cognitive load th
 
 idstack is an open source copilot for instructional designers. It helps you do your job in two ways: it helps you apply the framework that you already use (ADDIE, backward design or SAM), and it supports each recommendation with peer-reviewed research. Runs in Claude Code. Rather than summarizing papers, idstack audits alignment matrices, flags cognitive load issues, classifies objectives against Bloom's taxonomy, and references the empirical evidence behind every recommendation.
 
-Skills covering the full lifecycle: analyze, design, build, export. One shared project manifest that remembers your course across sessions. Every recommendation tagged with its evidence tier, from T1 (meta-analyses) to T5 (expert opinion), so you always know how strong the backing is.
+Skills covering the full lifecycle: analyze, design, build, export. One shared project manifest that remembers your course across sessions. Every recommendation tagged with its evidence tier, from T1 (RCTs and meta-analyses of interventions) to T5 (expert opinion), so you always know how strong the backing is.
 
 Free, MIT licensed, open source. Available as a plugin for [Claude Code](#install-30-seconds), and as a [Chrome Extension](https://chromewebstore.google.com/detail/eclnhfehloplcnidkkopphamllnlhinm). [Have feedback or a feature request?](https://forms.gle/6LDgDD1M6WWyYvME8)
 
@@ -469,7 +469,7 @@ Every recommendation includes an evidence tier so you know how strong the backin
 |------|--------------|---------|
 | **T1** | Meta-analyses and randomized controlled trials | "Elaborated feedback improves learning" (Wisniewski et al., 2020) |
 | **T2** | Quasi-experimental studies with controls | "Spaced practice beats massed practice" (Chen et al., 2018) |
-| **T3** | Systematic reviews of mixed evidence | "Multi-level needs analysis is necessary" (Ferreira & Abbad, 2013) |
+| **T3** | Systematic reviews, correlational meta-analyses | "Multi-level needs analysis is necessary" (Ferreira & Abbad, 2013) |
 | **T4** | Observational studies without comparison groups | "QM peer review improves course quality" (Zimmerman et al., 2020) |
 | **T5** | Expert opinion and theoretical frameworks | "Constructive alignment improves learning" (Biggs, 1996) |
 

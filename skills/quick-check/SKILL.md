@@ -618,14 +618,14 @@ Select the checks for the item type. One item can have more than one type.
 | Item type | What to examine | Primary evidence |
 |-----------|-----------------|------------------|
 | Learning objective | One measurable behavior for each objective. The cognitive level agrees with the task, not only with the verb. The level agrees with the assessment, if the user gave one. | [Alignment-1] [T5], [Alignment-12] [T4], [Alignment-14] [T1] |
-| Quiz or test question | One clear problem in the stem. Three options that learners can believe. No "all of the above", no clues from length or grammar. The question tests the objective, not recall of a detail. Feedback explains the answer. | [Assessment-23] [T1], [Assessment-24] [T5], [Assessment-25] [T1], [Assessment-10] [T1] |
+| Quiz or test question | One clear problem in the stem. Three options that learners can believe. No "all of the above", no clues from length or grammar. The question tests the objective, not recall of a detail. Feedback explains the answer. | [Assessment-23] [T3], [Assessment-24] [T5], [Assessment-25] [T1], [Assessment-10] [T1] |
 | Rubric | Criteria that describe quality, not quantity. Levels that a learner can tell apart. Learners get the rubric before the task. | [Assessment-19] [T1], [Assessment-9] [T5] |
 | Slide, video script or storyboard | No text that repeats the narration. No decoration that does not teach. Cues that show what is important. Short segments. | [Multimedia-9] [T1], [Multimedia-21] [T1], [Multimedia-22] [T1], [Multimedia-6] [T5] |
 | Activity or practice task | Worked examples for novices, problems for experienced learners. Practice at the level of the objective. Feedback on the task, not on the person. | [CogLoad-23] [T1], [CogLoad-21] [T1], [Assessment-8] [T1] |
 | Module page or syllabus section | The objectives, the activities and the assessments agree. The learner knows what to do next. Practice is spread across time. | [Alignment-10] [T4], [CogLoad-24] [T1] |
 
 Do not recommend learning styles. The evidence does not support them. Prior knowledge
-is the difference between learners that changes the design [Learner-21] [T1].
+is the difference between learners that changes the design [Learner-21] [T3].
 
 ## Step 3: Give the answer
 

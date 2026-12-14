@@ -81,7 +81,7 @@ flowchart LR
 
 Two notes from practice:
 
-- **Write the evaluation plan in the Design phase, not after the launch.** The measures of behavior and results need a baseline, and you can get a baseline only before the course runs. Needs assessment and evaluation are two ends of one thread [Needs-6] [T3].
+- **Write the evaluation plan in the Design phase, not after the launch.** The measures of behavior and results need a baseline, and you can get a baseline only before the course runs.
 - **ADDIE is a loop.** A finding in a review sends you back to Design or Develop. `/idstack:red-team` has a fix loop for this, and each skill can run again at any time.
 
 ## Backward design
@@ -168,7 +168,7 @@ Each idstack skill can run again, and the manifest keeps your decisions between 
 
 ## Which framework do I use?
 
-No framework is the best one for every project. Reviews of the models find that each one fits a different context [ID-7] [T3].
+No framework is the best one for every project. A scoping review of models for digital learning in higher education gives recommendations to select one for a given context [ID-10] [T3].
 
 | Your situation | Use | Start with |
 |----------------|-----|------------|

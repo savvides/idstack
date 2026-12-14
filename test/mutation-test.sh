@@ -444,14 +444,15 @@ expect_fail "claim carrying the bot's name is not exempt" "$WORK/r/test/smoke-te
 # T2 for domains whose strongest reference is T3. idstack's whole claim is that
 # it labels evidence honestly, so a card advertising better evidence than the
 # repo holds is the most expensive inaccuracy it can ship. Mutating toward
-# OVERSTATES rather than a harmless typo pins the direction that matters.
+# OVERSTATES rather than a harmless typo pins the direction that matters: the
+# Needs Analysis card hides its weakest tier (T3).
 fresh
 python3 - "$WORK/r/docs/index.html" <<'PY'
 import io, sys
 p = sys.argv[1]; s = io.open(p, encoding='utf-8').read()
-old = '<span class="evidence-row-tiers">T2–T5</span>'
+old = '<span class="evidence-row-tiers">T1–T3</span>'
 assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-io.open(p, 'w', encoding='utf-8').write(s.replace(old, '<span class="evidence-row-tiers">T1–T5</span>'))
+io.open(p, 'w', encoding='utf-8').write(s.replace(old, '<span class="evidence-row-tiers">T1–T2</span>'))
 PY
 expect_fail "evidence card overstates its tier range" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -464,9 +465,9 @@ fresh
 python3 - "$WORK/r/docs/index.html" <<'PY'
 import io, sys
 p = sys.argv[1]; s = io.open(p, encoding='utf-8').read()
-old = 'aria-label="Tier mix: 25% at T1, 0% at T2, 31% at T3, 6% at T4, 38% at T5" data-tiers="4,0,5,1,6"'
+old = 'aria-label="Tier mix: 11% at T1, 0% at T2, 53% at T3, 5% at T4, 32% at T5" data-tiers="2,0,10,1,6"'
 assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-io.open(p, 'w', encoding='utf-8').write(s.replace(old, 'aria-label="Tier mix: 31% at T1, 0% at T2, 25% at T3, 6% at T4, 38% at T5" data-tiers="5,0,4,1,6"'))
+io.open(p, 'w', encoding='utf-8').write(s.replace(old, 'aria-label="Tier mix: 16% at T1, 0% at T2, 47% at T3, 5% at T4, 32% at T5" data-tiers="3,0,9,1,6"'))
 PY
 expect_fail "tier-mix bar overstates a domain's T1 share" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -477,9 +478,9 @@ fresh
 python3 - "$WORK/r/docs/index.html" <<'PY'
 import io, sys
 p = sys.argv[1]; s = io.open(p, encoding='utf-8').read()
-old = 'aria-label="Tier mix: 76% at T1,'
+old = 'aria-label="Tier mix: 65% at T1,'
 assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
-io.open(p, 'w', encoding='utf-8').write(s.replace(old, 'aria-label="Tier mix: 81% at T1,'))
+io.open(p, 'w', encoding='utf-8').write(s.replace(old, 'aria-label="Tier mix: 70% at T1,'))
 PY
 expect_fail "tier-mix label overstates a domain's T1 share" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -2578,6 +2579,39 @@ suite_mutation "merge --create waits for its own lock" \
 # 82g. migrate no longer git-ignores the lock file that it makes.
 suite_mutation "migrate leaves .manifest.lock out of the .gitignore" \
   scripts/idstack-migrate "        ignore_lock_file(lock_dir)" "        pass" test-manifest-merge.sh
+
+# 83a-83c. evidence/references.md loses what lets verify-references.py check it.
+# 83a. An entry loses its DOI.
+fresh
+mutate evidence/references.md <<'PY'
+old = " doi:10.3389/fpsyg.2019.03087. T1"
+new = " T1"
+PY
+expect_fail "a reference has no identifier" python3 "$WORK/r/test/check-references.py" "$WORK/r"
+# 83b. A paper listed in two domains gets two tiers.
+fresh
+mutate evidence/references.md <<'PY'
+old = "doi:10.3390/educsci13050466. T3\n- [Access-8]"
+new = "doi:10.3390/educsci13050466. T1\n- [Access-8]"
+PY
+expect_fail "a cross-listed paper has two tiers" python3 "$WORK/r/test/check-references.py" "$WORK/r"
+# 83c. A DOI loses its 10. prefix.
+fresh
+mutate evidence/references.md <<'PY'
+old = "doi:10.1037/a0021017."
+new = "doi:11.1037/a0021017."
+PY
+expect_fail "a reference has a malformed DOI" python3 "$WORK/r/test/check-references.py" "$WORK/r"
+# 83d. The verifier stops comparing the year with Crossref.
+suite_mutation "verify-references ignores the year" \
+  test/verify-references.py '    if int(m.group("year")) not in rec["years"]:' '    if False:' test-verify-references.py
+# 83e. The verifier stops reading retraction notices.
+suite_mutation "verify-references ignores a retraction" \
+  test/verify-references.py '    updates = {u.get("type", "").lower().replace("-", "_") for u in msg.get("updated-by") or []}' '    updates = set()' test-verify-references.py
+# 83f. check-citation-tiers.py stops reading docs/*.md (docs/frameworks.md had wrong citations that no check read).
+suite_mutation "citation tiers in docs/*.md are not checked" \
+  test/check-citation-tiers.py '    paths += glob.glob(os.path.join(root, "docs", "*.md"))
+' '' test-citation-tiers.py
 
 echo ""
 if [ "$ANCHORS_ONLY" = 1 ]; then

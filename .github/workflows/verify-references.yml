@@ -1,0 +1,23 @@
+name: Verify references
+
+# Checks each doi: in evidence/references.md against Crossref (OpenAlex when
+# Crossref has no record): first author, year, title, and retraction notices.
+# It needs the network, so it is not a PR check. Exit 3 is a lookup failure,
+# not a wrong entry. Run it by hand (workflow_dispatch) after a change to
+# references.md, and before a release.
+on:
+  schedule:
+    - cron: '17 6 * * 1'  # Mondays 06:17 UTC
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify references against Crossref
+        run: python3 test/verify-references.py .

@@ -122,9 +122,9 @@ echo "Evidence list: $_IDSTACK/evidence/references.md"
 Use the Read tool on the file from the "Evidence list:" line. Use only the codes in that file, with the tier that the file gives for each code.
 
 Every challenge cites its evidence tier:
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 
@@ -203,7 +203,7 @@ Estimate cognitive load per module using proxy measures.
 - Assessment complexity relative to objective Bloom's level.
   [CogLoad-16] [T1] — format affects cognitive load independently of content.
 - Module sequencing: are related concepts spaced or massed?
-  [CogLoad-17] [T2] — sequencing significantly affects learning outcomes.
+  [CogLoad-24] [T1] — spaced practice gives better classroom learning than massed practice.
   [CogLoad-13] [T5] — five strategies for optimizing instructional materials.
 
 **Expertise reversal check:**
@@ -252,7 +252,7 @@ Simulate 4 learner personas walking through the course.
   [Access-6] [T3] — universal design for instruction supports flexible assessment.
 - Are multimedia elements accessible (captions, transcripts, alt text)?
   [Access-1] [T5] — WCAG 2.1 requires text alternatives for non-text content.
-  [Access-5] [T3] — universal design includes multimedia accessibility.
+  [Access-5] [T5] — universal design includes multimedia accessibility.
 - Can the course be navigated with keyboard only?
   [Access-1] [T5] — WCAG 2.1 keyboard accessibility.
   [Access-2] [T5] — WCAG 2.2 extends keyboard navigation standards.
@@ -270,14 +270,12 @@ Trace prerequisite dependencies across all modules.
 
 **Check for:**
 - Circular dependencies (A requires B requires A).
-  [CogLoad-17] [T2] — circular paths make valid sequencing impossible.
 - Missing prerequisites (module assumes knowledge not taught earlier).
   [CogLoad-1] [T1] — problem-solving support must match prerequisite state.
   [Alignment-10] [T4] — high challenge without high support undermines learning.
 - Orphaned content (nothing depends on it, no prerequisites).
   [Alignment-1] [T5] — every component must serve the objective chain.
 - Ordering violations (prerequisite module appears after the module that needs it).
-  [CogLoad-17] [T2] — sequencing violations create impossible learning paths.
   [CogLoad-4] [T5] — intrinsic load becomes unmanageable when prereqs are unavailable.
 
 ---

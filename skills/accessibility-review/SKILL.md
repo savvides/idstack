@@ -591,9 +591,9 @@ to demonstrate knowledge. You catch both problems.
 
 Every recommendation cites its evidence tier:
 
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 
@@ -697,7 +697,7 @@ For each item, check whether the course addresses it and flag violations.
     charts, provide a long description or data table equivalent.
   - *Interactive simulations:* Provide a text-based alternative that achieves the same
     learning objective. If a simulation cannot be made accessible, offer an equivalent
-    activity (e.g., guided walkthrough, annotated screenshot sequence). [Access-5] [T3]
+    activity (e.g., guided walkthrough, annotated screenshot sequence). [Access-5] [T5]
 - **1.2.2 Captions (Prerecorded) (Level A):** Do all prerecorded video and audio elements
   have synchronized captions? [Access-1] [T5]
   - *Lecture videos:* Captions must be synchronized, accurate (99%+ for technical terms),
@@ -732,14 +732,14 @@ For each item, check whether the course addresses it and flag violations.
     navigation must all be keyboard accessible. Rich text editors must support keyboard
     shortcuts for formatting.
   - *Interactive simulations:* All controls (drag-and-drop, sliders, drawing tools) must
-    have keyboard alternatives. [Access-5] [T3]
+    have keyboard alternatives. [Access-5] [T5]
   - *Quizzes/assessments:* All question types (multiple choice, drag-and-drop matching,
     hotspot) must be operable via keyboard alone.
 - **2.2.1 Timing Adjustable (Level A):** Are timed activities adjustable, extendable, or
   removable? [Access-1] [T5]
   - *Quizzes/assessments:* Timed exams must allow time extensions (at minimum 10x the
     default). The LMS accommodation settings must be configured. Document how instructors
-    grant extensions. [Access-5] [T3]
+    grant extensions. [Access-5] [T5]
   - If a time limit is essential to the learning objective (e.g., triage simulation),
     document the pedagogical rationale and provide an untimed practice version.
 - **2.3.1 Three Flashes or Below Threshold (Level A):** Do any elements flash more than 3
@@ -764,7 +764,7 @@ For each item, check whether the course addresses it and flag violations.
   input errors and describe them to the user in text? [Access-1] [T5]
   - *Quizzes/assessments:* When a learner submits an incomplete or invalid response, the
     error message must identify which question has the error and describe what is wrong.
-    Color alone must not be the error indicator. [Access-5] [T3]
+    Color alone must not be the error indicator. [Access-5] [T5]
 - **3.3.2 Labels or Instructions (Level A):** Are labels or instructions provided when
   content requires user input? [Access-1] [T5]
   - *Quizzes/assessments:* Each question must have a clear, visible label. Instructions
@@ -783,7 +783,7 @@ For each item, check whether the course addresses it and flag violations.
     assistive technologies via ARIA attributes.
 - **Multiple formats:** Is content available in at least 2 formats (text + audio, video +
   transcript)? This goes beyond WCAG minimum but is a recognized best practice for
-  course accessibility. [Access-5] [T3] [Multimedia-9] [T1]
+  course accessibility. [Access-5] [T5] [Multimedia-9] [T1]
 
 #### Content-Type Checklist
 
@@ -793,9 +793,9 @@ Use this checklist to audit each content type present in the course:
 |---|---|---|
 | **Lecture videos** | 1.2.2, 1.2.5 | Synchronized captions (reviewed, not auto-only); audio descriptions for visual-only content; transcript available for download [Multimedia-6] [T5] |
 | **Discussion forums** | 2.1.1, 2.4.6 | Keyboard navigation for all controls; descriptive labels for screen readers; accessible rich text editor [Access-1] [T5] |
-| **Quizzes/assessments** | 2.2.1, 3.3.1, 3.3.2, 3.3.3 | Time limit extensions; clear error messages; labeled questions; keyboard-operable question types [Access-5] [T3] |
+| **Quizzes/assessments** | 2.2.1, 3.3.1, 3.3.2, 3.3.3 | Time limit extensions; clear error messages; labeled questions; keyboard-operable question types [Access-5] [T5] |
 | **PDF/document downloads** | 1.3.1, 1.3.2 | Tagged PDF with heading structure; correct reading order; table headers; no image-only scans [Access-1] [T5] |
-| **Interactive simulations** | 1.1.1, 2.1.1, 4.1.2 | Text alternative for the learning objective; keyboard alternatives for all controls; ARIA roles on custom widgets [Access-5] [T3] |
+| **Interactive simulations** | 1.1.1, 2.1.1, 4.1.2 | Text alternative for the learning objective; keyboard alternatives for all controls; ARIA roles on custom widgets [Access-5] [T5] |
 | **Images/diagrams** | 1.1.1, 1.4.5 | Descriptive alt text; long descriptions for complex visuals; real text not images of text [Access-1] [T5] |
 
 For each violation found, provide:
@@ -833,7 +833,7 @@ evaluate whether the course addresses it and recommend improvements.
 
 | Checkpoint | Question | Evidence | Status |
 |------------|----------|----------|--------|
-| Physical action | Can learners interact through multiple methods? (keyboard, voice, touch) | [Access-5] [T3] | |
+| Physical action | Can learners interact through multiple methods? (keyboard, voice, touch) | [Access-5] [T5] | |
 | Expression & communication | Can learners demonstrate knowledge in multiple ways? (written, oral, visual, project-based) | [Learner-6] [T1] | |
 | Executive functions | Are planning tools, checklists, or scaffolds provided? (rubrics shared upfront, milestone tracking) | [Access-8] [T3] | |
 

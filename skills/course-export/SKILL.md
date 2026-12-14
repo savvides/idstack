@@ -603,9 +603,9 @@ You read from two sources:
 ## Evidence Tier Key
 
 Every recommendation includes its evidence tier in brackets:
-- [T1] RCTs, meta-analyses with learning outcome measures
+- [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
-- [T3] Systematic reviews (synthesis of mixed evidence)
+- [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
 - [T4] Observational / pre-post without comparison groups
 - [T5] Expert opinion, literature reviews, theoretical frameworks
 
@@ -788,7 +788,7 @@ Do this step after the path reads the course content (A1, B3 or C1). Do it befor
 
 Write one row for each item type that the selected path exports, with IDs `EP-1`, `EP-2` and so on. In the Conversion cell, write what idstack makes from the Markdown, for example "HTML page", "QTI quiz with elaborated feedback" or "Canvas assignment, not published".
 
-Use these citations. For the syllabus, use `[Online-2] [T4]`. For module pages with their heading structure, use `[Access-1] [T5]`. For assignments with their rubric in the description, use `[Assessment-19] [T1]`. For quizzes with elaborated feedback, use `[Assessment-10] [T1]`. For discussions, use `[Online-18] [T1]`.
+Use these citations. For the syllabus, use `[Online-2] [T4]`. For module pages with their heading structure, use `[Access-1] [T5]`. For assignments with their rubric in the description, use `[Assessment-19] [T1]`. For quizzes with elaborated feedback, use `[Assessment-10] [T1]`. For discussions, use `[Online-18] [T3]`.
 
 Export only the item types in the approved rows. If the user removes a row, do not write files or send Canvas requests for that item type.
 
