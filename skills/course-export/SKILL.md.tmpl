@@ -555,26 +555,17 @@ Do NOT ask for the access token in the chat. If the user pastes a token in the
 chat, tell them to revoke it in Canvas and make a new one.
 
 Replace `<canvas url>` and `<course id>`, then run the command. It keeps a
-token that is already in the file:
+valid token that is already in the file:
 
 ```bash
-umask 077
-mkdir -p .idstack
+{{IDSTACK_RESOLVE}}
 IFS= read -r _URL <<'IDSTACK_CANVAS_URL'
 <canvas url>
 IDSTACK_CANVAS_URL
 IFS= read -r _COURSE <<'IDSTACK_COURSE_ID'
 <course id>
 IDSTACK_COURSE_ID
-case "$_URL" in *\'*|*@*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
-case "$_COURSE" in ''|*[!0-9]*) echo "CANVAS_COURSE_ID_BAD: $_COURSE"; exit 1 ;; esac
-_TOKEN_LINE=$(grep '^CANVAS_TOKEN=' .idstack/canvas.env 2>/dev/null || echo "CANVAS_TOKEN=''")
-printf "CANVAS_BASE_URL='%s'\nCANVAS_COURSE_ID='%s'\n%s\n" "$_URL" "$_COURSE" "$_TOKEN_LINE" > .idstack/canvas.env
-chmod 600 .idstack/canvas.env
-[ -s .idstack/.gitignore ] && [ -n "$(tail -c1 .idstack/.gitignore)" ] && echo >> .idstack/.gitignore
-grep -qx 'canvas.env' .idstack/.gitignore 2>/dev/null || echo 'canvas.env' >> .idstack/.gitignore
-grep -qx 'canvas-push/' .idstack/.gitignore 2>/dev/null || echo 'canvas-push/' >> .idstack/.gitignore
-echo "Canvas settings file: $PWD/.idstack/canvas.env"
+"$_IDSTACK/scripts/idstack-canvas-api" setup --url="$_URL" --course-id="$_COURSE" --push-dir
 ```
 
 If the command prints one of these codes, tell the user the text. Then ask for
@@ -582,10 +573,11 @@ the correct value and run the command again.
 
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL must start with `https://`. idstack
   does not send your token on a connection that is not encrypted."
-- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark or `@`. Check the
+- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark, `@`, `?`, `#` or a space. Check the
   address."
 - `CANVAS_COURSE_ID_BAD`: "The course ID must be a number. Check the course URL
   in Canvas."
+- `CANVAS_TOKEN_BAD`: "The existing token in `.idstack/canvas.env` was not valid and was cleared. Paste a valid Canvas access token into `.idstack/canvas.env`."
 
 Then tell the user:
 
@@ -601,23 +593,18 @@ revoke the token in Canvas."
 ### B2. Validate Connection
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -n "$CANVAS_TOKEN" ] || { echo "CANVAS_TOKEN_EMPTY: add the token to .idstack/canvas.env"; exit 1; }
-case "$CANVAS_TOKEN" in *'"'*|*'\'*) echo "CANVAS_TOKEN_BAD: the token in .idstack/canvas.env has a quotation mark or a backslash"; exit 1 ;; esac
-case "$CANVAS_BASE_URL" in *@*) echo "CANVAS_URL_BAD: $CANVAS_BASE_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
-RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" \
-  "$CANVAS_BASE_URL/api/v1/users/self" 2>&1)
-HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-echo "HTTP: $HTTP_CODE"
-printf '%s\n' "$BODY" | head -5
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" validate
 ```
 
 Handle errors:
+- `CANVAS_ENV_MISSING` or `CANVAS_COURSE_ID_BAD`: run the B1 settings command again.
+- `CANVAS_TOKEN_EMPTY`: "Paste your Canvas access token into `.idstack/canvas.env`, then tell me when it is done."
+- `CANVAS_TOKEN_BAD`: "The token in `.idstack/canvas.env` has a space, a quotation mark, a backslash or an invalid character. Copy the token again."
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL in `.idstack/canvas.env` must start
   with `https://`. Give me the correct address." Then run the settings command again.
-- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`.
-  curl sends the token to the host after `@`. Give me the correct address." Then
+- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`, `?`, `#`, a space or a quotation mark.
+  Give me the correct address." Then
   run the settings command again.
 - HTTP 401: "Token rejected. Make sure you copied the full token. In Canvas:
   Account → Settings → Approved Integrations → New Access Token."
@@ -628,9 +615,8 @@ Handle errors:
 
 Verify course access:
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" 2>&1
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" check-course
 ```
 
 - HTTP 404: "Course not found. Check the course ID. You can find it in the URL
@@ -638,11 +624,12 @@ printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN"
 - HTTP 403: "You do not have access to this course. Get the Teacher or Designer
   role from your Canvas admin."
 
-**SECURITY RULE: The token is only in `.idstack/canvas.env`. Use
-`$CANVAS_TOKEN` ONLY in the `printf` line that gives curl the `Authorization`
-header. NEVER put the token in a curl argument. NEVER show the file
-with `cat`, NEVER echo the token, and NEVER write it to the manifest, the
-report, or a different file.**
+**SECURITY RULE: The token is only in `.idstack/canvas.env`. Only
+`scripts/idstack-canvas-api` reads `.idstack/canvas.env`, and it sends the token
+to `curl` only on stdin (`curl -q -K -`). NEVER load `.idstack/canvas.env` in
+a shell, NEVER put the token in a command argument, NEVER show the file with
+`cat`, NEVER echo the token, and NEVER write it to the manifest, the report, or
+a different file.**
 
 ### B3. Read Course Content
 
@@ -677,47 +664,11 @@ For each module in the course content, write the module title to
 module in the course, starting at 1. Then run:
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -f .idstack/canvas-push/title.txt ] || { echo "PUSH_FILE_MISSING"; rm -rf .idstack/canvas-push; exit 1; }
+{{IDSTACK_RESOLVE}}
 IFS= read -r _POS <<'IDSTACK_POSITION'
 <position>
 IDSTACK_POSITION
-case "$_POS" in ''|*[!0-9]*) echo "PUSH_VALUE_BAD: position $_POS"; rm -rf .idstack/canvas-push; exit 1 ;; esac
-_CALL() { # _CALL <item> <curl args>: sets HTTP_CODE and BODY. A curl error or a code that is not 2xx stops the push.
-  _WHAT=$1; shift
-  RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@" 2>&1); _RC=$?
-  HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-  BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-  case "$_RC:$HTTP_CODE" in
-    0:2??) ;;
-    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-    0:*) echo "PUSH_FAILED: $_WHAT: HTTP $HTTP_CODE"; rm -rf .idstack/canvas-push; exit 1 ;;
-    *) echo "PUSH_FAILED: $_WHAT: curl error $_RC"; rm -rf .idstack/canvas-push; exit 1 ;;
-  esac
-}
-_FIND() { # _FIND <list path> <name field> <result field>: sets _FOUND to the result of the item that has the title, or to nothing
-  _CALL "$_KIND \"$_NAME\" lookup" -G --data-urlencode "search_term@.idstack/canvas-push/title.txt" -d "per_page=100" "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/$1"
-  # shortcut: the first 100 matches only, enough when a title is not in 100 other titles
-  _FOUND=$(BODY="$BODY" python3 -c 'import json,os,sys
-n=open(".idstack/canvas-push/title.txt",encoding="utf-8").read().rstrip("\n")
-print(next((x[sys.argv[2]] for x in json.loads(os.environ["BODY"]) if x.get(sys.argv[1])==n),""))' "$2" "$3") || { echo "PUSH_FAILED: $_KIND \"$_NAME\" lookup: idstack cannot read the list from Canvas"; rm -rf .idstack/canvas-push; exit 1; }
-}
-_KIND=module; _NAME=$(cat .idstack/canvas-push/title.txt)
-_FIND modules name id
-if [ -n "$_FOUND" ]; then
-  MODULE_ID=$_FOUND; echo "MODULE_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "module[name]@.idstack/canvas-push/title.txt" \
-    -d "module[position]=$_POS" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules"
-  MODULE_ID=$(printf '%s\n' "$BODY" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
-fi
-_CALL "$_KIND \"$_NAME\" publish" -X PUT -d "module[published]=true" \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules/$MODULE_ID"
-rm -rf .idstack/canvas-push
-echo "HTTP: $HTTP_CODE"
-echo "MODULE_ID=$MODULE_ID"
+"$_IDSTACK/scripts/idstack-canvas-api" push-module --position="$_POS"
 ```
 
 Keep the `MODULE_ID` for adding items in the next steps.
@@ -729,56 +680,11 @@ For each module page (content, syllabus), write the page title to
 `.idstack/canvas-push/body.html`. Then run:
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -f .idstack/canvas-push/title.txt ] && [ -f .idstack/canvas-push/body.html ] || { echo "PUSH_FILE_MISSING"; rm -rf .idstack/canvas-push; exit 1; }
+{{IDSTACK_RESOLVE}}
 IFS= read -r MODULE_ID <<'IDSTACK_MODULE_ID'
 <module id printed in B4>
 IDSTACK_MODULE_ID
-case "$MODULE_ID" in ''|*[!0-9]*) echo "PUSH_VALUE_BAD: module id $MODULE_ID"; rm -rf .idstack/canvas-push; exit 1 ;; esac
-_CALL() { # _CALL <item> <curl args>: sets HTTP_CODE and BODY. A curl error or a code that is not 2xx stops the push.
-  _WHAT=$1; shift
-  RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@" 2>&1); _RC=$?
-  HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-  BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-  case "$_RC:$HTTP_CODE" in
-    0:2??) ;;
-    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-    0:*) echo "PUSH_FAILED: $_WHAT: HTTP $HTTP_CODE"; rm -rf .idstack/canvas-push; exit 1 ;;
-    *) echo "PUSH_FAILED: $_WHAT: curl error $_RC"; rm -rf .idstack/canvas-push; exit 1 ;;
-  esac
-}
-_FIND() { # _FIND <list path> <name field> <result field>: sets _FOUND to the result of the item that has the title, or to nothing
-  _CALL "$_KIND \"$_NAME\" lookup" -G --data-urlencode "search_term@.idstack/canvas-push/title.txt" -d "per_page=100" "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/$1"
-  # shortcut: the first 100 matches only, enough when a title is not in 100 other titles
-  _FOUND=$(BODY="$BODY" python3 -c 'import json,os,sys
-n=open(".idstack/canvas-push/title.txt",encoding="utf-8").read().rstrip("\n")
-print(next((x[sys.argv[2]] for x in json.loads(os.environ["BODY"]) if x.get(sys.argv[1])==n),""))' "$2" "$3") || { echo "PUSH_FAILED: $_KIND \"$_NAME\" lookup: idstack cannot read the list from Canvas"; rm -rf .idstack/canvas-push; exit 1; }
-}
-_KIND=page; _NAME=$(cat .idstack/canvas-push/title.txt)
-_FIND pages title url
-if [ -n "$_FOUND" ]; then
-  PAGE_URL=$_FOUND; echo "PAGE_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "wiki_page[title]@.idstack/canvas-push/title.txt" \
-    --data-urlencode "wiki_page[body]@.idstack/canvas-push/body.html" \
-    -d "wiki_page[published]=true" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/pages"
-  PAGE_URL=$(printf '%s\n' "$BODY" | grep -o '"url":"[^"]*"' | head -1 | cut -d'"' -f4)
-fi
-_KIND="module item for page"
-_FIND modules/$MODULE_ID/items title id
-if [ -n "$_FOUND" ]; then
-  echo "ITEM_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "module_item[title]@.idstack/canvas-push/title.txt" \
-    -d "module_item[type]=Page" -d "module_item[page_url]=$PAGE_URL" -d "module_item[published]=true" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules/$MODULE_ID/items"
-fi
-rm -rf .idstack/canvas-push
-echo "HTTP: $HTTP_CODE"
-echo "PAGE_URL=$PAGE_URL"
+"$_IDSTACK/scripts/idstack-canvas-api" push-page --module-id="$MODULE_ID"
 ```
 
 ### B6. Create Assignments
@@ -789,63 +695,14 @@ For each assessment (essay, project, upload type), write the title to
 assignment. Then run:
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -f .idstack/canvas-push/title.txt ] && [ -f .idstack/canvas-push/body.html ] || { echo "PUSH_FILE_MISSING"; rm -rf .idstack/canvas-push; exit 1; }
+{{IDSTACK_RESOLVE}}
 IFS= read -r MODULE_ID <<'IDSTACK_MODULE_ID'
 <module id printed in B4>
 IDSTACK_MODULE_ID
-case "$MODULE_ID" in ''|*[!0-9]*) echo "PUSH_VALUE_BAD: module id $MODULE_ID"; rm -rf .idstack/canvas-push; exit 1 ;; esac
 IFS= read -r _POINTS <<'IDSTACK_POINTS'
 <points>
 IDSTACK_POINTS
-case "$_POINTS" in ''|*[!0-9.]*) echo "PUSH_VALUE_BAD: points $_POINTS"; rm -rf .idstack/canvas-push; exit 1 ;; esac
-_CALL() { # _CALL <item> <curl args>: sets HTTP_CODE and BODY. A curl error or a code that is not 2xx stops the push.
-  _WHAT=$1; shift
-  RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@" 2>&1); _RC=$?
-  HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-  BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-  case "$_RC:$HTTP_CODE" in
-    0:2??) ;;
-    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-    0:*) echo "PUSH_FAILED: $_WHAT: HTTP $HTTP_CODE"; rm -rf .idstack/canvas-push; exit 1 ;;
-    *) echo "PUSH_FAILED: $_WHAT: curl error $_RC"; rm -rf .idstack/canvas-push; exit 1 ;;
-  esac
-}
-_FIND() { # _FIND <list path> <name field> <result field>: sets _FOUND to the result of the item that has the title, or to nothing
-  _CALL "$_KIND \"$_NAME\" lookup" -G --data-urlencode "search_term@.idstack/canvas-push/title.txt" -d "per_page=100" "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/$1"
-  # shortcut: the first 100 matches only, enough when a title is not in 100 other titles
-  _FOUND=$(BODY="$BODY" python3 -c 'import json,os,sys
-n=open(".idstack/canvas-push/title.txt",encoding="utf-8").read().rstrip("\n")
-print(next((x[sys.argv[2]] for x in json.loads(os.environ["BODY"]) if x.get(sys.argv[1])==n),""))' "$2" "$3") || { echo "PUSH_FAILED: $_KIND \"$_NAME\" lookup: idstack cannot read the list from Canvas"; rm -rf .idstack/canvas-push; exit 1; }
-}
-_KIND=assignment; _NAME=$(cat .idstack/canvas-push/title.txt)
-_FIND assignments name id
-if [ -n "$_FOUND" ]; then
-  ASSIGN_ID=$_FOUND; echo "ASSIGNMENT_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "assignment[name]@.idstack/canvas-push/title.txt" \
-    --data-urlencode "assignment[description]@.idstack/canvas-push/body.html" \
-    -d "assignment[points_possible]=$_POINTS" \
-    -d "assignment[submission_types][]=online_text_entry" \
-    -d "assignment[submission_types][]=online_upload" \
-    -d "assignment[published]=false" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/assignments"
-  ASSIGN_ID=$(printf '%s\n' "$BODY" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
-fi
-_KIND="module item for assignment"
-_FIND modules/$MODULE_ID/items title id
-if [ -n "$_FOUND" ]; then
-  echo "ITEM_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "module_item[title]@.idstack/canvas-push/title.txt" \
-    -d "module_item[type]=Assignment" -d "module_item[content_id]=$ASSIGN_ID" -d "module_item[published]=true" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules/$MODULE_ID/items"
-fi
-rm -rf .idstack/canvas-push
-echo "HTTP: $HTTP_CODE"
-echo "ASSIGN_ID=$ASSIGN_ID"
+"$_IDSTACK/scripts/idstack-canvas-api" push-assignment --module-id="$MODULE_ID" --points="$_POINTS"
 ```
 
 Note: Assignments are created unpublished by default. The instructional designer
@@ -857,56 +714,11 @@ For each discussion activity, write the title to `.idstack/canvas-push/title.txt
 and the HTML discussion prompt to `.idstack/canvas-push/body.html`. Then run:
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -f .idstack/canvas-push/title.txt ] && [ -f .idstack/canvas-push/body.html ] || { echo "PUSH_FILE_MISSING"; rm -rf .idstack/canvas-push; exit 1; }
+{{IDSTACK_RESOLVE}}
 IFS= read -r MODULE_ID <<'IDSTACK_MODULE_ID'
 <module id printed in B4>
 IDSTACK_MODULE_ID
-case "$MODULE_ID" in ''|*[!0-9]*) echo "PUSH_VALUE_BAD: module id $MODULE_ID"; rm -rf .idstack/canvas-push; exit 1 ;; esac
-_CALL() { # _CALL <item> <curl args>: sets HTTP_CODE and BODY. A curl error or a code that is not 2xx stops the push.
-  _WHAT=$1; shift
-  RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@" 2>&1); _RC=$?
-  HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-  BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-  case "$_RC:$HTTP_CODE" in
-    0:2??) ;;
-    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-    0:*) echo "PUSH_FAILED: $_WHAT: HTTP $HTTP_CODE"; rm -rf .idstack/canvas-push; exit 1 ;;
-    *) echo "PUSH_FAILED: $_WHAT: curl error $_RC"; rm -rf .idstack/canvas-push; exit 1 ;;
-  esac
-}
-_FIND() { # _FIND <list path> <name field> <result field>: sets _FOUND to the result of the item that has the title, or to nothing
-  _CALL "$_KIND \"$_NAME\" lookup" -G --data-urlencode "search_term@.idstack/canvas-push/title.txt" -d "per_page=100" "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/$1"
-  # shortcut: the first 100 matches only, enough when a title is not in 100 other titles
-  _FOUND=$(BODY="$BODY" python3 -c 'import json,os,sys
-n=open(".idstack/canvas-push/title.txt",encoding="utf-8").read().rstrip("\n")
-print(next((x[sys.argv[2]] for x in json.loads(os.environ["BODY"]) if x.get(sys.argv[1])==n),""))' "$2" "$3") || { echo "PUSH_FAILED: $_KIND \"$_NAME\" lookup: idstack cannot read the list from Canvas"; rm -rf .idstack/canvas-push; exit 1; }
-}
-_KIND=discussion; _NAME=$(cat .idstack/canvas-push/title.txt)
-_FIND discussion_topics title id
-if [ -n "$_FOUND" ]; then
-  TOPIC_ID=$_FOUND; echo "DISCUSSION_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "title@.idstack/canvas-push/title.txt" \
-    --data-urlencode "message@.idstack/canvas-push/body.html" \
-    -d "published=false" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/discussion_topics"
-  TOPIC_ID=$(printf '%s\n' "$BODY" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
-fi
-_KIND="module item for discussion"
-_FIND modules/$MODULE_ID/items title id
-if [ -n "$_FOUND" ]; then
-  echo "ITEM_EXISTS: $_NAME"
-else
-  _CALL "$_KIND \"$_NAME\"" -X POST \
-    --data-urlencode "module_item[title]@.idstack/canvas-push/title.txt" \
-    -d "module_item[type]=Discussion" -d "module_item[content_id]=$TOPIC_ID" -d "module_item[published]=true" \
-    "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules/$MODULE_ID/items"
-fi
-rm -rf .idstack/canvas-push
-echo "HTTP: $HTTP_CODE"
-echo "TOPIC_ID=$TOPIC_ID"
+"$_IDSTACK/scripts/idstack-canvas-api" push-discussion --module-id="$MODULE_ID"
 ```
 
 ### B8. Error Handling

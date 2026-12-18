@@ -484,6 +484,7 @@ check "report-section unit tests pass" "python3 '$IDSTACK_DIR/test/test-report-s
 # Canvas sync dry run (#132): read-only. The suite fails if the script gets a
 # write method or curl data flag, or puts the token in an argument.
 check "canvas-diff unit tests pass" "python3 '$IDSTACK_DIR/test/test-canvas-diff.py'"
+check "canvas-api unit tests pass" "python3 '$IDSTACK_DIR/test/test-canvas-api.py'"
 check "preamble has the Step Review section" "grep -q '^## Preamble: Step Review' '$IDSTACK_DIR/templates/preamble.md'"
 # The concise setting once told skills to drop citations. Each table row now
 # needs its citation, so that text must not come back.
@@ -797,13 +798,13 @@ check "no bare 'ls *.ext' glob in skill shell" \
   "! grep -nE '^[[:space:]]*ls [^#]*[[:space:]][^[:space:]\"]*\\*\\.[A-Za-z]' $(echo $SHELL_SRC)"
 check "no /tmp merge payloads in skill shell" \
   "! grep -nE -- '--payload /tmp/' $(echo $SHELL_SRC)"
-check "every Canvas API block loads .idstack/canvas.env" "python3 - $(echo $SHELL_SRC) <<'PY'
+check "no skill bash block sources .idstack/canvas.env or reads CANVAS_TOKEN" "python3 - $(echo $SHELL_SRC) <<'PY'
 import re, sys
 bad = []
 for f in sys.argv[1:]:
     for m in re.finditer(r'\`\`\`bash\n(.*?)\`\`\`', open(f, encoding='utf-8').read(), re.S):
         b = m.group(1)
-        if ('Bearer \$TOKEN' in b) or ('CANVAS_TOKEN' in b and 'curl' in b and '. ./.idstack/canvas.env' not in b):
+        if ('Bearer \$TOKEN' in b) or ('.idstack/canvas.env' in b) or ('CANVAS_TOKEN' in b):
             bad.append('%s: %s' % (f, b.strip().splitlines()[0]))
 print('\n'.join(bad))
 sys.exit(1 if bad else 0)
