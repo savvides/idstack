@@ -167,8 +167,8 @@ check "no python3: timeline-log exits 0 and writes nothing" \
 check "no python3: migrate exits 3 and does not print the unmigrated manifest" \
   "mkdir -p '$TEST_DIR/nopy-mig/.idstack' && echo '{\"version\":\"1.0\",\"marker\":\"unmigrated\"}' > '$TEST_DIR/nopy-mig/.idstack/project.json' && out=\$(cd '$TEST_DIR/nopy-mig' && $NOPY $IDSTACK_DIR/scripts/idstack-migrate 2>&1); [ \$? -eq 3 ] && echo \"\$out\" | grep -q 'python3 is necessary' && ! echo \"\$out\" | grep -q unmigrated"
 
-check "no python3: status exits 2 and says why" \
-  "out=\$($NOPY $IDSTACK_DIR/scripts/idstack-status 2>&1); [ \$? -eq 2 ] && echo \"\$out\" | grep -q 'python3 is necessary'"
+check "no python3: status exits 127 when python3 is missing" \
+  "rc=0; $NOPY $IDSTACK_DIR/scripts/idstack-status >/dev/null 2>&1 || rc=\$?; [ \$rc -eq 127 ]"
 
 check "no file returns empty" \
   "rm -f .idstack/learnings.jsonl && [ -z \"\$($IDSTACK_DIR/scripts/idstack-learnings search --limit 3)\" ]"

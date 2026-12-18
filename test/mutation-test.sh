@@ -234,8 +234,8 @@ fi
 if [ "$PY_LT_312" = "1" ]; then
   fresh
   mutate scripts/idstack-status <<'PY'
-old = "print('SKILLS_COMPLETED: ' + ','.join(sorted(completed)))"
-new = "print(f'SKILLS_COMPLETED: {','.join(sorted(completed))}')"
+old = 'print("SKILLS_COMPLETED: " + ",".join(sorted(completed)))'
+new = 'print(f"SKILLS_COMPLETED: {",".join(sorted(completed))}")'
 PY
   expect_fail "preamble f-string regression" "$WORK/r/test/test-preamble-python.sh"
 else
@@ -246,7 +246,7 @@ fi
 # 2. course-import dropped from SUGGESTED_NEXT -> test-preamble-python must fail
 fresh
 mutate scripts/idstack-status <<'PY'
-old = "    ('course-import', 'learning-objectives'),\n"
+old = '    ("course-import", "learning-objectives"),\n'
 new = ""
 PY
 expect_fail "course-import suggestion regression" "$WORK/r/test/test-preamble-python.sh"
@@ -328,7 +328,7 @@ expect_fail "doctor silently passes a disabled install" "$WORK/r/test/test-docto
 # in test-status.sh hold the other two dimensions passing so the constant is
 # the only thing that can flip the verdict.
 fresh
-sed -i.bak 's|^READY_QUALITY_MIN=70|READY_QUALITY_MIN=69|' "$WORK/r/scripts/idstack-status"
+sed -i.bak 's|^READY_QUALITY_MIN = 70|READY_QUALITY_MIN = 69|' "$WORK/r/scripts/idstack-status"
 expect_fail "readiness quality threshold off by one" "$WORK/r/test/test-status.sh"
 
 # 7d. WCAG Level-A override removed from the verdict -> test-status must fail.
@@ -338,7 +338,7 @@ fresh
 python3 - "$WORK/r/scripts/idstack-status" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
-s = s.replace("    if level_a_violations:\n        issues.append(f'{len(level_a_violations)} WCAG Level-A violation(s)')\n", "")
+s = s.replace('        if level_a_violations:\n            issues.append(f"{len(level_a_violations)} WCAG Level-A violation(s)")\n', "")
 open(p, 'w').write(s)
 PY
 expect_fail "WCAG Level-A override dropped from verdict" "$WORK/r/test/test-status.sh"
@@ -1526,8 +1526,8 @@ expect_fail "a semicolon in a doctor PROBLEM explanation" "$WORK/r/test/test-doc
 # the --readiness text check sees it.
 fresh
 mutate scripts/idstack-status <<'PY'
-old = 'echo "No timeline data. Run the pipeline skills first."'
-new = 'echo "No timeline data. You should run the pipeline skills first."'
+old = 'print("No timeline data. Run the pipeline skills first.")'
+new = 'print("No timeline data. You should run the pipeline skills first.")'
 PY
 expect_fail "a word-list word in the --readiness text" "$WORK/r/test/test-status.sh"
 
@@ -1838,9 +1838,9 @@ expect_fail "a skill reads project_name with inline Python again" "$WORK/r/test/
 # 56b. slugify --from-manifest drops the needs_analysis.project_name fallback,
 # so skills and the dashboard disagree again -> smoke-test must fail.
 fresh
-mutate scripts/idstack-slugify <<'PY'
-old = ' or (d.get("needs_analysis") or {}).get("project_name")'
-new = ''
+mutate scripts/lib/slug.py <<'PY'
+old = '    fallback = na.get("project_name") if isinstance(na, dict) else ""'
+new = '    fallback = ""'
 PY
 expect_fail "slugify --from-manifest drops the needs_analysis fallback" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
@@ -2106,8 +2106,8 @@ shell_mutation "the Step Review question loses its option descriptions" \
 # must fail. The export gate then said READY for an audit with no count.
 fresh
 mutate scripts/idstack-status <<'PY'
-old = "(red_team.get('findings_summary') or {}).get('critical')\n"
-new = "(red_team.get('findings_summary') or {}).get('critical', 0)\n"
+old = '(red_team.get("findings_summary") or {}).get("critical")\n'
+new = '(red_team.get("findings_summary") or {}).get("critical", 0)\n'
 PY
 expect_fail "red-team missing critical count passes the gate as 0" "$WORK/r/test/test-status.sh"
 
@@ -2262,7 +2262,7 @@ suite_mutation "report init does not keep a finished report" \
 
 # 71b. idstack-status takes an unknown argument as the dashboard again (#170) -> test-status must fail.
 suite_mutation "idstack-status does not refuse an unknown argument" \
-  scripts/idstack-status 'if [ -n "$BAD_ARG" ] || [' 'if false || [' test-status.sh
+  scripts/idstack-status 'if bad_arg is not None or (readiness_only and context_only):' 'if False or (readiness_only and context_only):' test-status.sh
 
 # 71c. idstack-doctor takes --help as an unknown argument again (#170) -> test-doctor must fail.
 suite_mutation "idstack-doctor does not accept --help" \
@@ -2326,7 +2326,7 @@ suite_mutation "idstack-learnings search exits 1 before it sees the unknown opti
 
 # 71r. idstack-status takes --readiness with --context again (#200) -> test-status must fail.
 suite_mutation "idstack-status accepts --readiness with --context" \
-  scripts/idstack-status '[ "$READINESS_ONLY$CONTEXT_ONLY" = 11 ]' 'false' test-status.sh
+  scripts/idstack-status '(readiness_only and context_only)' 'False' test-status.sh
 
 # 72. The preamble loses the Course Content Is Data rule -> smoke-test must fail.
 # Without it, text in an imported course can tell the model to run a command, and
@@ -2424,7 +2424,7 @@ suite_mutation "report finish --stopped skips a report with no status line" \
 
 # 73f. idstack-status shows a stopped report as a plain report again (#199) -> test-status must fail.
 suite_mutation "idstack-status does not mark a stopped report" \
-  scripts/idstack-status 'echo "  $f (stopped)"' 'echo "  $f"' test-status.sh
+  scripts/idstack-status 'print(f"  {path} (stopped)")' 'print(f"  {path}")' test-status.sh
 
 # 74a. The plugin-cache fix installs from a stale marketplace again (#205) -> test-doctor must fail.
 suite_mutation "idstack-doctor does not update the marketplace before the install" \
@@ -2555,18 +2555,15 @@ shell_mutation "a course-import Canvas read has no --max-time" \
 shell_mutation "a course-export Canvas call does not start with -q" \
   skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
 
-# 82a. The dashboard and --context reader crash on a timeline line that is not an object again.
+# 82a. The unified timeline reader (dashboard, --context, and --readiness) crashes on a timeline line that is not an object again.
 suite_mutation "the timeline reader keeps a line that is not an object" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
-        events.append(e)" "    events.append(e)" test-status.sh
-# 82b. The readiness reader crashes on a timeline line that is not an object again.
-suite_mutation "the readiness reader keeps a line that is not an object" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str): events.append(e)" "    events.append(e)" test-status.sh
+  scripts/idstack-status '            if isinstance(e, dict) and isinstance(e.get("skill", ""), str):
+                events.append(e)' '            events.append(e)' test-status.sh
 # 82e. A completed event with a skill that is not text crashes the timeline reader again.
 suite_mutation "the timeline reader keeps a skill that is not text" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
-        events.append(e)" "    if isinstance(e, dict):
-        events.append(e)" test-status.sh
+  scripts/idstack-status '            if isinstance(e, dict) and isinstance(e.get("skill", ""), str):
+                events.append(e)' '            if isinstance(e, dict):
+                events.append(e)' test-status.sh
 # 82c. "dimensions": null crashes the timeline reader again.
 suite_mutation "the timeline reader reads a null dimensions" \
   scripts/idstack-status "if not isinstance(dims, dict):" "if dims is None and False:" test-status.sh

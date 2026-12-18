@@ -256,6 +256,62 @@ check "the dashboard reads a timeline with a line that is not an object" \
 check "the readiness reads a timeline with a line that is not an object" \
   "$STATUS --readiness 2>&1 | grep -q 'Verdict:' && ! $STATUS --readiness 2>&1 | grep -q 'Error'"
 
+# --- zero child spawns & minimal file opens ---
+# Verify full, --context, and --readiness modes spawn zero child processes,
+# full mode reads project.json and timeline.jsonl once each, and --context
+# never opens project.json.
+write_manifest 80 0 90
+cat > "$WORK/audit_status.py" <<'PY'
+import contextlib
+import io
+import os
+import runpy
+import sys
+
+script = sys.argv[1]
+mode_args = sys.argv[2:]
+spawns = []
+opens = []
+spawn_events = {"subprocess.Popen", "os.system", "os.posix_spawn", "os.fork", "os.exec"}
+
+
+def hook(event, args):
+    if event in spawn_events:
+        spawns.append((event, args))
+    elif event == "open" and args and isinstance(args[0], str):
+        opens.append(os.path.normpath(args[0]).replace("\\", "/"))
+
+
+sys.addaudithook(hook)
+sys.argv = [script] + mode_args
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    try:
+        runpy.run_path(script, run_name="__main__")
+    except SystemExit as exc:
+        if exc.code not in (None, 0):
+            raise
+
+assert not spawns, f"unexpected child spawns in {mode_args}: {spawns}"
+manifest_opens = [p for p in opens if p.endswith(".idstack/project.json")]
+timeline_opens = [p for p in opens if p.endswith(".idstack/timeline.jsonl")]
+if mode_args == ["--context"]:
+    assert len(manifest_opens) == 0, f"--context opened project.json: {manifest_opens}"
+    assert len(timeline_opens) == 1, f"--context timeline opens: {timeline_opens}"
+elif mode_args == ["--readiness"]:
+    assert len(manifest_opens) == 1, f"--readiness manifest opens: {manifest_opens}"
+    assert len(timeline_opens) == 1, f"--readiness timeline opens: {timeline_opens}"
+else:
+    assert len(manifest_opens) == 1, f"full mode manifest opens: {manifest_opens}"
+    assert len(timeline_opens) == 1, f"full mode timeline opens: {timeline_opens}"
+PY
+check "full mode spawns zero child processes and reads manifest and timeline once" \
+  "python3 '$WORK/audit_status.py' '$STATUS'"
+check "--context spawns zero child processes and never opens project.json" \
+  "python3 '$WORK/audit_status.py' '$STATUS' --context"
+check "--readiness spawns zero child processes and reads manifest and timeline once" \
+  "python3 '$WORK/audit_status.py' '$STATUS' --readiness"
+
 # --- writing standard (ASD-STE100) ---
 # NOT-READY with all four reasons, so the reason list is in the text too.
 write_manifest 60 2 70 '"wcag_violations": [{"level": "A", "criterion": "1.1.1"}, {"level": "A", "criterion": "2.1.1"}]'

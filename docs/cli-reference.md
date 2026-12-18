@@ -164,7 +164,7 @@ scripts/idstack-status [--readiness | --context] [-h | --help]
 | (none) | The dashboard: project name, skills completed, quality trend, presence scores, next skill, learnings count, reports, then the readiness table if a manifest exists |
 | `--readiness` | The readiness table only |
 | `--context` | The lines that the preamble's Context Recovery reads (see the next table). Do not give it with `--readiness`: the two together print `ERROR: give --readiness or --context, not the two.` and a `Command:` line on stderr, and exit 2. |
-| `-h`, `--help` | Prints the header comment and exits 0. It runs before the python3 check, so it also works without python3. It wins over `--readiness`, `--context` and an unknown argument. |
+| `-h`, `--help` | Prints the help text and exits 0. It wins over `--readiness`, `--context` and an unknown argument. |
 
 Any other argument prints `ERROR: unknown argument: <argument>` and a `Command:` line on stderr, and exits 2. It prints nothing on stdout.
 
@@ -194,9 +194,10 @@ The dashboard and the readiness table read all of the lines of the timeline. Wit
 | Exit | Meaning |
 |------|---------|
 | 0 | Output printed, or `--help` |
-| 2 | python3 is missing, an unknown argument, or `--readiness` with `--context` |
+| 2 | An unknown argument, or `--readiness` with `--context` |
+| 127 | `python3` is not on `PATH` |
 
-Files: reads `.idstack/timeline.jsonl`, `.idstack/learnings.jsonl` and `.idstack/project.json`. Lists the `.md` files, `course-export.imscc` and `scorm-export.zip` in `.idstack/exports/<course-slug>/`. It gets the slug from `idstack-slugify --from-manifest`.
+Files: reads `.idstack/timeline.jsonl`, `.idstack/learnings.jsonl` and `.idstack/project.json` (`--context` does not read `.idstack/project.json`). Lists the `.md` files, `course-export.imscc` and `scorm-export.zip` in `.idstack/exports/<course-slug>/`. It derives the slug with `scripts/lib/slug.py`.
 
 If that folder is missing and `.idstack/exports/` has only one subfolder, it uses that subfolder. A report that still has the `init` status line shows `(in progress)`. A report with the stopped status line of `finish --stopped` shows `(stopped)`. Writes nothing.
 
@@ -342,8 +343,8 @@ The rule: NFKD-fold, then remove combining marks and other non-ASCII characters,
 | Exit | Meaning |
 |------|---------|
 | 0 | The slug is on stdout |
-| 2 | python3 is missing |
 | 3 | No argument, and stdin is a terminal |
+| 127 | `python3` is not on `PATH` |
 
 Files: reads the manifest with `--from-manifest`. Writes nothing.
 
