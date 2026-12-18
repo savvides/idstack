@@ -7,6 +7,7 @@
   --ink-muted: #6b6358;
   --rule: #e6e0d2;
   --rule-strong: #d4cdb9;
+  --control-border: #857d6e;
 
   /* Annotation accents */
   --accent: #7a1f1f;
@@ -51,6 +52,7 @@
     --ink-muted: #968f80;
     --rule: #2c2a23;
     --rule-strong: #3d3a30;
+    --control-border: #7c7668;
     --accent: #d97461;
     --accent-blue: #6aa6e3;
     --accent-soft: #2a1d1a;
@@ -137,7 +139,7 @@ body {
   gap: 6px;
   padding: 4px 10px;
   background: var(--bg);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   font-family: var(--font-ui);
   font-size: 12px;
@@ -380,7 +382,7 @@ a.citation:hover {
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 500;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -459,8 +461,9 @@ a.citation:hover {
 
 .progress-bar-container {
   width: 100%;
-  height: 6px;
-  background: var(--rule-strong);
+  height: 8px;
+  background: var(--raised);
+  border: 1px solid var(--control-border);
   border-radius: 3px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -600,7 +603,7 @@ a.citation:hover {
   padding: 8px 10px;
   font-family: var(--font-mono);
   font-size: 12px;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   background: var(--bg);
   color: var(--ink);
@@ -750,7 +753,7 @@ a.citation:hover {
 
 .danger-btn {
   color: var(--severity-critical);
-  border-color: var(--rule-strong);
+  border-color: var(--control-border);
 }
 
 .danger-btn:hover {

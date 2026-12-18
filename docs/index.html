@@ -83,6 +83,7 @@
       --ink-muted:    #6b6358;
       --rule:         #e6e0d2;
       --rule-strong:  #d4cdb9;
+      --control-border: #857d6e;
       --accent:       #7a1f1f;
       --accent-blue:  #1d4a5e;
       --accent-soft:  #f4eae8;
@@ -93,6 +94,7 @@
       --hero-soft:    #dfe6e8;
       --hero-panel:   #0f2c39;
       --hero-rule:    #2b5263;
+      --hero-control-border: #6a96a8;
 
       --tier-1: #2f7a4a;
       --tier-2: #2864a8;
@@ -133,6 +135,7 @@
         --ink-muted:    #968f80;
         --rule:         #2c2a23;
         --rule-strong:  #3d3a30;
+        --control-border: #7c7668;
         --accent:       #d97461;
         --accent-blue:  #6aa6e3;
         --accent-soft:  #2a1d1a;
@@ -141,6 +144,7 @@
         --hero-bg:      #10232c;
         --hero-panel:   #0b1a21;
         --hero-rule:    #24414e;
+        --hero-control-border: #5d899b;
 
         --tier-1: #5fc185;
         --tier-2: #6aa6e3;
@@ -389,7 +393,7 @@
     }
     .copy-btn {
       background: transparent;
-      border: 1px solid var(--rule-strong);
+      border: 1px solid var(--control-border);
       border-radius: 2px;
       padding: 0.4rem 0.75rem;
       min-height: var(--tap-min);
@@ -404,7 +408,7 @@
     .copy-btn:hover { color: var(--ink); border-color: var(--ink-muted); }
     .copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .copy-btn[data-copied="true"] { color: var(--tier-1); border-color: var(--tier-1); }
-    .install-pill .copy-btn { color: var(--hero-soft); border-color: var(--hero-rule); }
+    .install-pill .copy-btn { color: var(--hero-soft); border-color: var(--hero-control-border); }
     .install-pill .copy-btn:hover { color: var(--hero-ink); border-color: var(--hero-soft); }
     .install-pill .copy-btn:focus-visible { outline-color: var(--hero-ink); }
     .install-pill .copy-btn[data-copied="true"] { color: var(--hero-ink); border-color: var(--hero-ink); }
@@ -852,7 +856,7 @@
       align-items: center;
       min-height: var(--tap-min);
       padding: 0 1.1rem;
-      border: 1px solid var(--rule-strong);
+      border: 1px solid var(--control-border);
       background: var(--raised);
       color: var(--ink);
       font-size: 0.95rem;
@@ -1147,11 +1151,6 @@
       max-width: 460px;
       gap: 0;
     }
-    @media (max-width: 480px) {
-      .footer-signup { flex-direction: column; gap: 0.5rem; }
-      .footer-signup input[type="email"] { border-right: 1px solid var(--rule); border-radius: 2px; }
-      .footer-signup button { border-radius: 2px; width: 100%; }
-    }
     .footer-signup label {
       position: absolute;
       width: 1px; height: 1px;
@@ -1167,12 +1166,12 @@
       font-size: 0.9rem;
       background: var(--raised);
       color: var(--ink);
-      border: 1px solid var(--rule);
+      border: 1px solid var(--control-border);
       border-right: none;
       border-radius: 2px 0 0 2px;
-      outline: none;
     }
     .footer-signup input[type="email"]:focus { border-color: var(--accent); }
+    .footer-signup input[type="email"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; position: relative; z-index: 1; }
     .footer-signup input[type="email"]::placeholder { color: var(--ink-muted); }
     .footer-signup button {
       min-height: var(--tap-min);
@@ -1188,6 +1187,11 @@
     }
     .footer-signup button:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
     .footer-signup button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 480px) {
+      .footer-signup { flex-direction: column; gap: 0.5rem; }
+      .footer-signup input[type="email"] { border-right: 1px solid var(--control-border); border-radius: 2px; }
+      .footer-signup button { border-radius: 2px; width: 100%; }
+    }
     .signup-note {
       margin-top: 0.55rem;
       font-size: 0.82rem;

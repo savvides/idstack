@@ -70,6 +70,7 @@ Restrained. Two-color annotation set (rust + prussian blue) for primary marks; t
 | `--ink-muted` | `#6b6358` | Tertiary text — meta lines, finding-card labels. |
 | `--rule` | `#e6e0d2` | Hairline rules, finding-card borders. |
 | `--rule-strong` | `#d4cdb9` | Stronger dividers, table borders. |
+| `--control-border` | `#857d6e` | Interactive control borders (buttons, inputs, radio pills, progress track) — ≥ 3:1 non-text contrast against `--bg` and `--raised`. Dark mode: `#7c7668`. |
 
 **Two-color annotation set (the strategic accent pair):**
 
@@ -106,6 +107,7 @@ Restrained. Two-color annotation set (rust + prussian blue) for primary marks; t
 | `--hero-soft` | `#dfe6e8` | Hero lede, nav links, meta line. |
 | `--hero-panel` | `#0f2c39` | Session transcript and install command panels. |
 | `--hero-rule` | `#2b5263` | Borders on the hero. |
+| `--hero-control-border` | `#6a96a8` | Interactive control borders on the hero — ≥ 3:1 non-text contrast against `--hero-bg` and `--hero-panel`. Dark mode: `#5d899b`. |
 
 **Dark mode strategy:** Auto via `prefers-color-scheme: dark` (the retired report stylesheet). Surfaces redesigned (not just inverted): inky-dark background `#16140f`, warm-cream text `#ebe7dd`, terracotta accent `#d97461` replaces oxblood (oxblood loses too much chroma when inverted). All tier and severity tokens redefined with 10–20% saturation drop and adjusted backgrounds. The light theme is canonical; dark mode is a courtesy. The landing page uses these dark tokens through `prefers-color-scheme` (no toggle); its hero darkens to `#10232c`.
 
