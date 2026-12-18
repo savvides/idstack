@@ -208,6 +208,37 @@ class SteCheckTest(unittest.TestCase):
         self.assert_problem(self.check_file('a.md', 'You may add a rubric.\n'), 'word')
         self.assert_clean(self.check_file('b.md', 'The session is on May 15.\n'))
 
+    def test_multiple_word_list_hits_in_one_sentence(self):
+        proc = self.check_file(
+            'a.md',
+            'In May, you may utilize a rubric prior to the quiz, e.g. this one, and should verify it.\n',
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        problem_lines = [line for line in proc.stdout.splitlines() if ': word: ' in line]
+        self.assertEqual(len(problem_lines), 6, proc.stdout)
+        self.assertIn('"utilize": use "use"', proc.stdout)
+        self.assertIn('"verify": use "make sure"', proc.stdout)
+        self.assertIn('"prior to": use "before"', proc.stdout)
+        self.assertIn('"may": use "can"', proc.stdout)
+        self.assertIn('"should": use "must" or "idstack recommends that you"', proc.stdout)
+        self.assertIn('"e.g.": use "for example"', proc.stdout)
+        self.assertNotIn('"May"', proc.stdout)
+        self.assertIn('idstack-ste-check: 6 problem(s) in 1 file(s)', proc.stdout)
+
+    def test_multiple_contractions_in_one_sentence(self):
+        proc = self.check_file(
+            'a.md',
+            "It's clear they've seen Campus IT's page, so learners don't wait.\n",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        problem_lines = [line for line in proc.stdout.splitlines() if ': contraction: ' in line]
+        self.assertEqual(len(problem_lines), 3, proc.stdout)
+        self.assertIn('"It\'s"', proc.stdout)
+        self.assertIn('"they\'ve"', proc.stdout)
+        self.assertIn('"don\'t"', proc.stdout)
+        self.assertNotIn('"IT\'s"', proc.stdout)
+        self.assertIn('idstack-ste-check: 3 problem(s) in 1 file(s)', proc.stdout)
+
     def test_markdown_emphasis_does_not_hide_words(self):
         for text in ['You *should* add a rubric.', 'You **should** add a rubric.',
                      'You _should_ add a rubric.']:
