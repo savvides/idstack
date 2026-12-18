@@ -5,12 +5,17 @@ Each test runs the shipped script in a temporary course folder against the real
 evidence/references.md. [Alignment-14] is T1 and [Needs-8] is T3 there.
 """
 
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 HELPER = os.path.join(REPO_ROOT, 'scripts', 'idstack-report-section')
@@ -614,6 +619,60 @@ class ReportSectionTest(unittest.TestCase):
         text = self.read(REPORT)
         self.assertNotIn('**Status:**', text)
         self.assertNotIn('_idstack writes this section', text)
+
+    # in-process STE check and reuse ---------------------------------------
+
+    def load_helper_module(self):
+        loader = importlib.machinery.SourceFileLoader('idstack_report_section_test', HELPER)
+        spec = importlib.util.spec_from_loader('idstack_report_section_test', loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        return module
+
+    def test_check_and_append_do_not_spawn_subprocess(self):
+        self.init()
+        self.write(DRAFT, FINDINGS)
+        mod = self.load_helper_module()
+        with mock.patch('subprocess.run', side_effect=AssertionError('unexpected subprocess.run')), \
+                mock.patch('subprocess.Popen', side_effect=AssertionError('unexpected subprocess.Popen')):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = mod.main(['check', self.path(DRAFT)])
+            self.assertEqual(rc, 0, out.getvalue())
+            self.assertIn('CHECK_OK', out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = mod.main(['append', self.path(REPORT), self.path(DRAFT)])
+            self.assertEqual(rc, 0, out.getvalue())
+            self.assertIn('SECTION_ADDED: Findings', out.getvalue())
+
+    def test_ste_problems_missing_or_invalid_word_list_exits_2(self):
+        mod = self.load_helper_module()
+        missing = os.path.join(self.root, 'no-such-preamble.md')
+        invalid = self.path('bad-preamble.md')
+        self.write('bad-preamble.md', '# no markers here\n')
+        for bad_path in (missing, invalid):
+            with self.subTest(word_list=bad_path):
+                err = io.StringIO()
+                with mock.patch.object(mod, 'WORD_LIST', bad_path), contextlib.redirect_stderr(err):
+                    with self.assertRaises(SystemExit) as ctx:
+                        mod.ste_problems(TASKS)
+                self.assertEqual(ctx.exception.code, 2)
+                self.assertIn('idstack-ste-check did not run', err.getvalue())
+
+    def test_append_reuses_parsed_tables_and_citation_checks(self):
+        self.init()
+        self.write(DRAFT, FINDINGS)
+        mod = self.load_helper_module()
+        refs = mod.load_refs(mod.REFERENCES)
+        with mock.patch.object(mod, 'tables', wraps=mod.tables) as mock_tables, \
+                mock.patch.object(mod, 'check_evidence', wraps=mod.check_evidence) as mock_check_evidence:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = mod.cmd_append(self.path(REPORT), self.path(DRAFT), refs)
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertEqual(mock_tables.call_count, 1)
+        self.assertEqual(mock_check_evidence.call_count, 2)
 
 
 if __name__ == '__main__':
