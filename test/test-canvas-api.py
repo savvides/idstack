@@ -403,6 +403,22 @@ class CanvasApiTest(unittest.TestCase):
         self.assertIn('TOPIC_ID=42', r_d.stdout)
         self.assert_safe_curl_calls()
 
+    def test_push_page_reuses_existing_page_and_module_item(self):
+        self.write_valid_env()
+        list_file = os.path.join(self.tmp, 'page-items.json')
+        with open(list_file, 'w', encoding='utf-8') as f:
+            json.dump([{'id': 99, 'title': 'Week 1', 'url': 'week-1-existing'}], f)
+        self.write('.idstack/canvas-push/title.txt', 'Week 1')
+        self.write('.idstack/canvas-push/body.html', '<p>Hello</p>')
+        r = self.run_tool('push-page', '--module-id=42', extra_env={'FAKE_CURL_LIST': list_file})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('PAGE_EXISTS: Week 1', r.stdout)
+        self.assertIn('ITEM_EXISTS: Week 1', r.stdout)
+        self.assertIn('PAGE_URL=week-1-existing', r.stdout)
+        posts = [c for c in self.calls() if '-X' in c['argv'] and 'POST' in c['argv']]
+        self.assertEqual(len(posts), 0)
+        self.assert_safe_curl_calls()
+
 
 if __name__ == '__main__':
     unittest.main()
