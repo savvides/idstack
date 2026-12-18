@@ -34,6 +34,8 @@ assert.ok(css.includes('--raised: #ffffff'), 'CSS must include raised surface to
 assert.ok(css.includes('--ink: #1a1815'), 'CSS must include primary ink token (#1a1815) from DESIGN.md');
 assert.ok(css.includes('--rule: #e6e0d2'), 'CSS must include hairline rule token (#e6e0d2) from DESIGN.md');
 assert.ok(css.includes('--rule-strong: #d4cdb9'), 'CSS must include stronger divider token (#d4cdb9) from DESIGN.md');
+assert.ok(css.includes('--control-border: #857d6e'), 'CSS must include light control border token (#857d6e) from DESIGN.md');
+assert.ok(css.includes('--control-border: #7c7668'), 'CSS must include dark control border token (#7c7668) from DESIGN.md');
 
 // Canonical Tier Tokens from DESIGN.md
 assert.ok(css.includes('#2f7a4a'), 'CSS must use canonical T1 color #2f7a4a');
