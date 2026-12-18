@@ -63,10 +63,17 @@ done
 
 # Bash syntax gate for most shell entry points. scripts/idstack-timeline-log and
 # scripts/package-extension.sh are not checked here; idstack-manifest-merge,
-# idstack-ste-check, idstack-report-section and idstack-moodle-import are python.
-for script in setup scripts/idstack-doctor scripts/idstack-gen-skills scripts/idstack-learnings scripts/idstack-status scripts/idstack-migrate scripts/idstack-slugify scripts/lib/plugin-status.sh test/test-helper.sh; do
+# idstack-ste-check, idstack-report-section, idstack-moodle-import,
+# idstack-status and idstack-slugify are python.
+for script in setup scripts/idstack-doctor scripts/idstack-gen-skills scripts/idstack-learnings scripts/idstack-migrate scripts/lib/plugin-status.sh test/test-helper.sh; do
   check "$script passes bash -n" "bash -n '$IDSTACK_DIR/$script'"
 done
+if command -v python3 &>/dev/null; then
+  for script in scripts/idstack-status scripts/idstack-slugify scripts/lib/slug.py; do
+    check "$script passes python syntax check" \
+      "python3 -c \"import ast, sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1])\" '$IDSTACK_DIR/$script'"
+  done
+fi
 
 # Every bash suite that runs assertions itself takes its counters from
 # test/test-helper.sh (test-extension.sh delegates to node, and mutation-test.sh

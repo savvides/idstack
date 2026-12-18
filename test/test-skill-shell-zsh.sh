@@ -644,6 +644,7 @@ printf '%s\n' "$*" > "$STUB_LOG"
 exit "${STUB_RC:-0}"
 EOF
   cp "$IDSTACK_DIR/scripts/idstack-slugify" "$WORK/stub/scripts/"
+  cp -R "$IDSTACK_DIR/scripts/lib" "$WORK/stub/scripts/"
   chmod +x "$WORK/stub/scripts/"*
   mkdir -p "$P/stamp/.idstack"
   echo '{"updated":"2026-11-13T10:00:00Z"}' > "$P/stamp/.idstack/project.json"
