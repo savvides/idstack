@@ -64,17 +64,21 @@ SLOT = '\ue000'
 
 CHECK_SUFFIXES = ('.html', '.htm', '.md', '.markdown')
 
-CONTRACTION_RES = [
-    re.compile(r"\b[A-Za-z]+n['\u2019]t\b", re.I),
-    re.compile(r"\b[A-Za-z]+['\u2019](?:re|ve|ll|d|m)\b", re.I),
-    re.compile(r"\b(?!(?-i:IT)['\u2019]s)(?:it|that|there|what|let|here|who|where|how)['\u2019]s\b", re.I),
-]
+CONTRACTION_RE = re.compile(
+    r"\b(?:[A-Za-z]+n['\u2019]t"
+    r"|[A-Za-z]+['\u2019](?:re|ve|ll|d|m)"
+    r"|(?!(?-i:IT)['\u2019]s)(?:it|that|there|what|let|here|who|where|how)['\u2019]s)\b",
+    re.I,
+)
 VERB_FORM_RE = re.compile(
     r'\b(?:has|have|had|having)(?:\s+(?:not|never|already|also|just|always))?\s+been\b', re.I)
 
 # Words that end in a period but do not end a sentence.
 ABBREVIATIONS = ['e.g.', 'i.e.', 'etc.', 'vs.', 'et al.', 'No.', 'Dr.', 'Mr.', 'Mrs.',
                  'Ms.', 'St.', 'Fig.', 'approx.', 'U.S.', 'a.m.', 'p.m.']
+ABBREVIATION_MAP = {a: a.replace('.', '\ue001') for a in ABBREVIATIONS}
+ABBREVIATION_RE = re.compile(
+    '|'.join(re.escape(a) for a in sorted(ABBREVIATIONS, key=len, reverse=True)))
 SENTENCE_SPLIT_RE = re.compile('(?<=[.!?])["\'\u201d\u2019)\\]]*\\s+')
 
 YEAR_RE = re.compile(r'\b(?:1[89]|20)\d\d[a-z]?\b')
@@ -122,23 +126,86 @@ class Unit(object):
 # Word list
 # ---------------------------------------------------------------------------
 
-def word_pattern(word, case_sensitive):
-    flags = 0 if case_sensitive else re.I
+CVC_RE = re.compile(r'[^aeiou][aeiou][^aeiouwxy]$')
+WORD_ROW_RE = re.compile(r'^\|\s*"([^"]+)"\s*\|([^|]*)\|([^|]*)\|\s*$')
+
+
+def word_pattern(word):
     if '.' in word:
         body = r'\s?'.join(re.escape(part + '.') for part in word.rstrip('.').split('.'))
-        return re.compile(r'(?<![A-Za-z])' + body + r'(?![A-Za-z])', flags)
+        return r'(?<![A-Za-z])' + body + r'(?![A-Za-z])'
     parts = word.split()
     if len(parts) > 1:
-        return re.compile(r'\b' + r'\s+'.join(re.escape(p) for p in parts) + r'\b', flags)
+        return r'\b' + r'\s+'.join(re.escape(p) for p in parts) + r'\b'
     forms = [re.escape(word) + '(?:s|es|d|ed|ing)?']
     if word.endswith('e'):
         forms.append(re.escape(word[:-1]) + '(?:ing|ed)')
     if word.endswith('y') and len(word) > 2 and word[-2] not in 'aeiou':
         forms.append(re.escape(word[:-1]) + '(?:ies|ied)')
-    if re.search(r'[^aeiou][aeiou][^aeiouwxy]$', word):
+    if CVC_RE.search(word):
         forms.append(re.escape(word + word[-1]) + '(?:ing|ed)')
     forms += {'begin': ['began', 'begun'], 'choose': ['chose', 'chosen']}.get(word.lower(), [])
-    return re.compile(r'\b(?:' + '|'.join(forms) + r')\b', flags)
+    return r'\b(?:' + '|'.join(forms) + r')\b'
+
+
+def _word_body_after_first(word):
+    parts = word.split()
+    if len(parts) > 1:
+        return re.escape(parts[0][1:]) + r'\s+' + r'\s+'.join(re.escape(p) for p in parts[1:])
+    forms = [re.escape(word[1:]) + '(?:s|es|d|ed|ing)?']
+    if word.endswith('e'):
+        forms.append(re.escape(word[1:-1]) + '(?:ing|ed)')
+    if word.endswith('y') and len(word) > 2 and word[-2] not in 'aeiou':
+        forms.append(re.escape(word[1:-1]) + '(?:ies|ied)')
+    if CVC_RE.search(word):
+        forms.append(re.escape(word[1:] + word[-1]) + '(?:ing|ed)')
+    forms += {'begin': ['egan', 'egun'], 'choose': ['hose', 'hosen']}.get(word.lower(), [])
+    return '(?:' + '|'.join(forms) + ')'
+
+
+def _compile_word_groups(entries, flags):
+    groups = []
+    wb_entries = [item for item in entries if '.' not in item[1]]
+    dot_entries = [item for item in entries if '.' in item[1]]
+
+    if len(wb_entries) == 1:
+        row_idx, word, pat, advice = wb_entries[0]
+        # Keep the full literal prefix visible to Python's regex engine for a single entry.
+        combined = re.compile(r'\b(%s)\b' % pat[2:-2], flags)
+        groups.append((combined, ((row_idx, advice),), None))
+    elif wb_entries:
+        # Group by leading character inside a shared \b so the regex engine
+        # dispatches on one character instead of trying every word at every position.
+        by_first = {}
+        for item in wb_entries:
+            key = item[1][0].lower() if (flags & re.I) else item[1][0]
+            by_first.setdefault(key, []).append(item)
+        branches = []
+        meta = []
+        for ch in sorted(by_first):
+            bucket = sorted(by_first[ch], key=lambda item: len(item[1]), reverse=True)
+            sub = []
+            for row_idx, word, pat, advice in bucket:
+                meta.append((row_idx, advice))
+                if len(word) > 1:
+                    sub.append('(%s)' % _word_body_after_first(word))
+                else:
+                    sub.append('(%s)' % pat[2:-2])
+            if all(len(item[1]) > 1 for item in bucket):
+                branches.append('%s(?:%s)' % (re.escape(ch), '|'.join(sub)))
+            else:
+                branches.append('(?=%s)(?:%s)' % (re.escape(ch), '|'.join(sub)))
+        first_class = ''.join(re.escape(ch) for ch in sorted(by_first))
+        combined = re.compile(r'\b(?=[' + first_class + r'])(?:' + '|'.join(branches) + r')\b', flags)
+        groups.append((combined, tuple(meta), None))
+
+    if dot_entries:
+        ordered = sorted(dot_entries, key=lambda item: len(item[1]), reverse=True)
+        combined = re.compile('|'.join('(%s)' % item[2] for item in ordered), flags)
+        meta = tuple((item[0], item[3]) for item in ordered)
+        groups.append((combined, meta, '.'))
+
+    return groups
 
 
 def load_word_list(path):
@@ -151,17 +218,30 @@ def load_word_list(path):
     end = text.find(END_MARKER)
     if start < 0 or end < start:
         raise DataError('the ste-core markers are missing from %s' % path)
-    words = []
+    ci_entries = []
+    cs_entries = []
+    row_idx = 0
     for line in text[start:end].splitlines():
-        match = re.match(r'^\|\s*"([^"]+)"\s*\|([^|]*)\|([^|]*)\|\s*$', line)
+        match = WORD_ROW_RE.match(line)
         if not match:
             continue
         word = match.group(1).strip()
         use = match.group(2).strip().strip('"')
+        advice = use if use.startswith('(') else 'use "%s"' % use
         case_sensitive = 'lowercase only' in match.group(3)
-        words.append((word, use, word_pattern(word, case_sensitive)))
-    if not words:
+        entry = (row_idx, word, word_pattern(word), advice)
+        if case_sensitive:
+            cs_entries.append(entry)
+        else:
+            ci_entries.append(entry)
+        row_idx += 1
+    if not row_idx:
         raise DataError('the word list in %s has no rows' % path)
+    words = []
+    if ci_entries:
+        words.extend(_compile_word_groups(ci_entries, re.I))
+    if cs_entries:
+        words.extend(_compile_word_groups(cs_entries, 0))
     return words
 
 
@@ -202,10 +282,12 @@ def replace_spans(text):
     return text, inner
 
 
+def _protect_abbreviation(match):
+    return ABBREVIATION_MAP[match.group(0)]
+
+
 def split_sentences(text):
-    protected = text
-    for abbreviation in ABBREVIATIONS:
-        protected = protected.replace(abbreviation, abbreviation.replace('.', '\ue001'))
+    protected = ABBREVIATION_RE.sub(_protect_abbreviation, text) if '.' in text else text
     parts = SENTENCE_SPLIT_RE.split(protected)
     return [part.replace('\ue001', '.').strip() for part in parts if part.strip()]
 
@@ -226,18 +308,25 @@ def check_unit(unit, words):
         if ';' in part:
             problems.append(Problem(unit.line, 'semicolon',
                                     'write two sentences: "%s"' % excerpt(part)))
-        for pattern in CONTRACTION_RES:
-            for match in pattern.finditer(part):
+        if "'" in part or '\u2019' in part:
+            for match in CONTRACTION_RE.finditer(part):
                 problems.append(Problem(unit.line, 'contraction',
                                         'write the full words for "%s"' % match.group(0)))
         for match in VERB_FORM_RE.finditer(part):
             problems.append(Problem(unit.line, 'verb-form',
                                     'use a simple tense, not "%s"' % match.group(0)))
-        for word, use, pattern in words:
+        word_hits = []
+        for pattern, meta, require_char in words:
+            if require_char and require_char not in part:
+                continue
             for match in pattern.finditer(part):
-                advice = use if use.startswith('(') else 'use "%s"' % use
-                problems.append(Problem(unit.line, 'word',
-                                        '"%s": %s' % (match.group(0), advice)))
+                row_idx, advice = meta[match.lastindex - 1]
+                word_hits.append((row_idx, match.start(), match.group(0), advice))
+        if len(word_hits) > 1:
+            word_hits.sort()
+        for _, _, matched, advice in word_hits:
+            problems.append(Problem(unit.line, 'word',
+                                    '"%s": %s' % (matched, advice)))
     if unit.kind == 'label':
         return problems
     limit = PROCEDURAL_MAX if unit.kind == 'procedural' else DESCRIPTIVE_MAX
@@ -386,15 +475,22 @@ def nearest_list(stack):
 LIST_ITEM_RE = re.compile(r'^(\s*)([-*+]|\d+[.)])\s+(.*)$')
 TABLE_SEPARATOR_RE = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$')
 RULE_RE = re.compile(r'^\s*([-*_])(\s*\1){2,}\s*$')
+MD_HTML_INLINE_RE = re.compile(r'<(code|kbd|samp|q|cite|var)\b[^>]*>.*?</\1>')
+MD_HTML_TAG_RE = re.compile(r'<[^>\n]+>')
+MD_EMPHASIS_RE = re.compile(r'(\*\*|__|\*)')
+MD_UNDERLINE_EMPHASIS_RE = re.compile(r'(?<![\w$])_([^_\n]+)_(?!\w)')
+FENCE_OPEN_RE = re.compile(r'(`{3,}|~{3,})')
+TABLE_CELL_SPLIT_RE = re.compile(r'(?<!\\)\|')
+TEXT_STEP_RE = re.compile(r'^\d+[.)]\s')
 
 
 def markdown_inline(text):
     text = MD_IMAGE_RE.sub(r'\1', text)
     text = MD_LINK_RE.sub(r'\1', text)
-    text = re.sub(r'<(code|kbd|samp|q|cite|var)\b[^>]*>.*?</\1>', ' ' + SLOT + ' ', text)
-    text = re.sub(r'<[^>\n]+>', ' ', text)
-    text = re.sub(r'(\*\*|__|\*)', '', text)
-    text = re.sub(r'(?<![\w$])_([^_\n]+)_(?!\w)', r'\1', text)
+    text = MD_HTML_INLINE_RE.sub(' ' + SLOT + ' ', text)
+    text = MD_HTML_TAG_RE.sub(' ', text)
+    text = MD_EMPHASIS_RE.sub('', text)
+    text = MD_UNDERLINE_EMPHASIS_RE.sub(r'\1', text)
     return html.unescape(text)
 
 
@@ -425,14 +521,14 @@ def markdown_units(text):
         was_table, in_table = in_table, False
         if in_fence:
             # A fence ends only at a line of the same character, at least as long.
-            if re.match(re.escape(in_fence[0]) + '{%d,}$' % len(in_fence), stripped):
+            if len(stripped) >= len(in_fence) and stripped == in_fence[0] * len(stripped):
                 in_fence = None
             continue
         if in_comment:
             if '-->' in line:
                 in_comment = False
             continue
-        fence = re.match(r'(`{3,}|~{3,})', stripped)
+        fence = FENCE_OPEN_RE.match(stripped)
         if fence:
             close()
             current = None
@@ -465,7 +561,7 @@ def markdown_units(text):
                 row = row[1:]
             if row.endswith('|') and not row.endswith('\\|'):
                 row = row[:-1]
-            for cell in re.split(r'(?<!\\)\|', row):
+            for cell in TABLE_CELL_SPLIT_RE.split(row):
                 if cell.strip():
                     units.append(Unit(number, 'label' if header else 'descriptive',
                                       markdown_inline(cell.strip()), False))
@@ -494,7 +590,7 @@ def text_units(text):
         stripped = html.unescape(line.strip())
         if not stripped:
             continue
-        kind = 'procedural' if re.match(r'^\d+[.)]\s', stripped) else 'descriptive'
+        kind = 'procedural' if TEXT_STEP_RE.match(stripped) else 'descriptive'
         units.append(Unit(number, kind, stripped, False))
     return units
 
