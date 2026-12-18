@@ -629,7 +629,7 @@ expect_fail "course-audit button hidden on a course root" "$WORK/r/test/test-ext
 # 50 of an 80-assignment course without saying so.
 fresh
 mutate extension/background/canvas-crawler.js <<'PY'
-old = "assignmentsUrl = next ? next[1] : null;"
+old = "assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;"
 new = "assignmentsUrl = null;"
 PY
 expect_fail "canvas crawler ignores Link rel=next" node "$WORK/r/test/test-crawler.mjs"
@@ -644,8 +644,8 @@ p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 for old, new in [
     ("  for (let page = 1; assignmentsUrl; page++) {\n",
      "  try {\n  for (let page = 1; assignmentsUrl; page++) {\n"),
-    ("    assignmentsUrl = next ? next[1] : null;\n  }\n",
-     "    assignmentsUrl = next ? next[1] : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
+    ("    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n",
+     "    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
 ]:
     assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
     s = s.replace(old, new, 1)

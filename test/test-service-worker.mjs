@@ -182,6 +182,24 @@ res = await h.dispatch({ action: 'CRAWL_AND_AUDIT_COURSE', payload: { origin: 'h
 assert.strictEqual(res?.success, true, JSON.stringify(res));
 assert.ok(h.fetchCalls.length > 0 && h.fetchCalls.every((c) => c.url.startsWith('https://canvas.asu.edu/api/v1/courses/42')),
   `every crawl request stays inside the validated course: ${h.fetchCalls.map((c) => c.url).join(', ')}`);
+assert.ok(h.fetchCalls.every((c) => c.init?.redirect === 'error'), 'every crawl fetch must pass redirect: error');
+
+// F3: Link rel="next" pagination headers cannot pivot credentialed fetches
+// to another Canvas tenant or a non-HTTPS loopback service.
+for (const badNext of [
+  'https://other-tenant.instructure.com/api/v1/courses/999/assignments?marker=ssrf-cross-origin',
+  'http://127.0.0.1:8080/internal-marker'
+]) {
+  h = await loadWorker({
+    fetchHandler: async (url) => url.includes('include[]=syllabus_body')
+      ? jsonResponse({ name: 'Biology 101', syllabus_body: '<p>Course outcomes and weekly schedule</p>' })
+      : jsonResponse([], { headers: { 'Content-Type': 'application/json', Link: `<${badNext}>; rel="next"` } })
+  });
+  res = await h.dispatch({ action: 'CRAWL_AND_AUDIT_COURSE', payload: { origin: 'https://origin-a.example', courseId: '123' } });
+  await assertRejected(res, /Canvas next-page URL is not in this course/);
+  assert.strictEqual(h.fetchCalls.find((c) => c.url === badNext), undefined, `must not fetch invalid Link target ${badNext}`);
+  assert.ok(h.fetchCalls.every((c) => c.init?.redirect === 'error'), 'every crawl fetch must pass redirect: error');
+}
 
 // F4: activeTab is granted only when the icon click reaches action.onClicked;
 // Chrome's openPanelOnActionClick path skips the grant (crbug.com/40904917).
