@@ -38,18 +38,23 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 2
 fi
 
+_SELF="$0"
+command -v cygpath >/dev/null 2>&1 && _SELF=$(cygpath -m "$_SELF")
+
 # Read input: the manifest's course name, argv[1] if present and not "-", else stdin.
-if [ "$1" = "--from-manifest" ]; then
-  INPUT=$(python3 - "${2:-.idstack/project.json}" <<'PY'
-import json, sys
-try:
-    d = json.load(open(sys.argv[1], encoding="utf-8"))
-    print(d.get("project_name") or (d.get("needs_analysis") or {}).get("project_name") or "")
-except Exception:
-    print("")
+if [ "${1:-}" = "--from-manifest" ]; then
+  _MANIFEST="${2:-.idstack/project.json}"
+  command -v cygpath >/dev/null 2>&1 && _MANIFEST=$(cygpath -m "$_MANIFEST")
+  IDSTACK_SELF="$_SELF" python3 -B - "$_MANIFEST" <<'PY'
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ["IDSTACK_SELF"])), "lib"))
+from slugify import slug_from_manifest
+print(slug_from_manifest(sys.argv[1]))
 PY
-)
-elif [ $# -gt 0 ] && [ "$1" != "-" ]; then
+  exit 0
+fi
+
+if [ $# -gt 0 ] && [ "$1" != "-" ]; then
   INPUT="$1"
 else
   if [ -t 0 ]; then
@@ -59,15 +64,9 @@ else
   INPUT=$(cat)
 fi
 
-python3 - "$INPUT" <<'PY'
-import sys, re, unicodedata
-
-raw = sys.argv[1] if len(sys.argv) > 1 else ""
-s = unicodedata.normalize("NFKD", raw)
-s = "".join(c for c in s if not unicodedata.combining(c))
-s = s.encode("ascii", "ignore").decode("ascii")
-s = s.lower()
-s = re.sub(r"[^a-z0-9]+", "-", s)
-s = s.strip("-")
-print(s if s else "untitled-course")
+IDSTACK_SELF="$_SELF" python3 -B - "$INPUT" <<'PY'
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ["IDSTACK_SELF"])), "lib"))
+from slugify import slugify
+print(slugify(sys.argv[1] if len(sys.argv) > 1 else ""))
 PY
