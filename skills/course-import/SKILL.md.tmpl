@@ -386,25 +386,17 @@ Do NOT ask for the access token in the chat. If the user pastes a token in the
 chat, tell them to revoke it in Canvas and make a new one.
 
 Replace `<canvas url>` and `<course id>`, then run the command. It keeps a
-token that is already in the file:
+valid token that is already in the file:
 
 ```bash
-umask 077
-mkdir -p .idstack
+{{IDSTACK_RESOLVE}}
 IFS= read -r _URL <<'IDSTACK_CANVAS_URL'
 <canvas url>
 IDSTACK_CANVAS_URL
 IFS= read -r _COURSE <<'IDSTACK_COURSE_ID'
 <course id>
 IDSTACK_COURSE_ID
-case "$_URL" in *\'*|*@*) echo "CANVAS_URL_BAD: $_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $_URL"; exit 1 ;; esac
-case "$_COURSE" in ''|*[!0-9]*) echo "CANVAS_COURSE_ID_BAD: $_COURSE"; exit 1 ;; esac
-_TOKEN_LINE=$(grep '^CANVAS_TOKEN=' .idstack/canvas.env 2>/dev/null || echo "CANVAS_TOKEN=''")
-printf "CANVAS_BASE_URL='%s'\nCANVAS_COURSE_ID='%s'\n%s\n" "$_URL" "$_COURSE" "$_TOKEN_LINE" > .idstack/canvas.env
-chmod 600 .idstack/canvas.env
-[ -s .idstack/.gitignore ] && [ -n "$(tail -c1 .idstack/.gitignore)" ] && echo >> .idstack/.gitignore
-grep -qx 'canvas.env' .idstack/.gitignore 2>/dev/null || echo 'canvas.env' >> .idstack/.gitignore
-echo "Canvas settings file: $PWD/.idstack/canvas.env"
+"$_IDSTACK/scripts/idstack-canvas-api" setup --url="$_URL" --course-id="$_COURSE"
 ```
 
 If the command prints one of these codes, tell the user the text. Then ask for
@@ -412,10 +404,11 @@ the correct value and run the command again.
 
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL must start with `https://`. idstack
   does not send your token on a connection that is not encrypted."
-- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark or `@`. Check the
+- `CANVAS_URL_BAD`: "The Canvas URL cannot contain a quotation mark, `@`, `?`, `#` or a space. Check the
   address."
 - `CANVAS_COURSE_ID_BAD`: "The course ID must be a number. Check the course URL
   in Canvas."
+- `CANVAS_TOKEN_BAD`: "The existing token in `.idstack/canvas.env` was not valid and was cleared. Paste a valid Canvas access token into `.idstack/canvas.env`."
 
 Then tell the user:
 
@@ -431,23 +424,18 @@ revoke the token in Canvas."
 ### C2. Validate connection
 
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-[ -n "$CANVAS_TOKEN" ] || { echo "CANVAS_TOKEN_EMPTY: add the token to .idstack/canvas.env"; exit 1; }
-case "$CANVAS_TOKEN" in *'"'*|*'\'*) echo "CANVAS_TOKEN_BAD: the token in .idstack/canvas.env has a quotation mark or a backslash"; exit 1 ;; esac
-case "$CANVAS_BASE_URL" in *@*) echo "CANVAS_URL_BAD: $CANVAS_BASE_URL"; exit 1 ;; https://*) ;; *) echo "CANVAS_URL_NOT_HTTPS: $CANVAS_BASE_URL"; exit 1 ;; esac
-RESPONSE=$(printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" \
-  "$CANVAS_BASE_URL/api/v1/users/self" 2>&1)
-HTTP_CODE=$(printf '%s\n' "$RESPONSE" | tail -1)
-BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
-echo "HTTP: $HTTP_CODE"
-printf '%s\n' "$BODY" | head -5
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" validate
 ```
 
 Handle errors:
+- `CANVAS_ENV_MISSING` or `CANVAS_COURSE_ID_BAD`: run the C1 settings command again.
+- `CANVAS_TOKEN_EMPTY`: "Paste your Canvas access token into `.idstack/canvas.env`, then tell me when it is done."
+- `CANVAS_TOKEN_BAD`: "The token in `.idstack/canvas.env` has a space, a quotation mark, a backslash or an invalid character. Copy the token again."
 - `CANVAS_URL_NOT_HTTPS`: "The Canvas URL in `.idstack/canvas.env` must start
   with `https://`. Give me the correct address." Then run the settings command again.
-- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`.
-  curl sends the token to the host after `@`. Give me the correct address." Then
+- `CANVAS_URL_BAD`: "The Canvas URL in `.idstack/canvas.env` cannot contain `@`, `?`, `#`, a space or a quotation mark.
+  Give me the correct address." Then
   run the settings command again.
 - HTTP 401: "Token rejected. Make sure you copied the full token. In Canvas:
   Account → Settings → Approved Integrations → New Access Token."
@@ -456,79 +444,58 @@ Handle errors:
 
 ### C3. Fetch course data
 
-**SECURITY RULE: The token is only in `.idstack/canvas.env`. Use
-`$CANVAS_TOKEN` ONLY in the `printf` line that gives curl the `Authorization`
-header. NEVER put the token in a curl argument. NEVER show the file
-with `cat`, NEVER echo the token, and NEVER write it to the manifest, the
-report, or a different file.**
+**SECURITY RULE: The token is only in `.idstack/canvas.env`. Only
+`scripts/idstack-canvas-api` reads `.idstack/canvas.env`, and it sends the token
+to `curl` only on stdin (`curl -q -K -`). NEVER load `.idstack/canvas.env` in
+a shell, NEVER put the token in a command argument, NEVER show the file with
+`cat`, NEVER echo the token, and NEVER write it to the manifest, the report, or
+a different file.**
 
-Fetch in this order (each is a separate curl call):
+Fetch in this order (each is a separate call):
 
 **Course info:**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get course
 ```
 
 **Modules with items:**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/modules?include[]=items&per_page=50"
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get modules
 ```
 
 **Assignments:**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/assignments?per_page=50"
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get assignments
 ```
 
 **Pages (first page only for structure):**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/pages?per_page=50"
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get pages
 ```
 
 **Discussion topics:**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/discussion_topics?per_page=50"
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get discussions
 ```
 
 **Outcomes (if available):**
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups?per_page=50"
+{{IDSTACK_RESOLVE}}
+"$_IDSTACK/scripts/idstack-canvas-api" get outcome-groups
 ```
 
 For each outcome group found, fetch individual outcomes:
 ```bash
-. ./.idstack/canvas.env || { echo "CANVAS_ENV_MISSING"; exit 1; }
+{{IDSTACK_RESOLVE}}
 IFS= read -r GROUP_ID <<'IDSTACK_GROUP_ID'
 <outcome group id from the response above>
 IDSTACK_GROUP_ID
-case "$GROUP_ID" in ''|*[!0-9]*) echo "GROUP_ID_BAD: $GROUP_ID"; exit 1 ;; esac
-printf 'header = "Authorization: Bearer %s"
-proto = "=https"
-' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID/outcome_groups/$GROUP_ID/outcomes?per_page=50"
+"$_IDSTACK/scripts/idstack-canvas-api" get outcomes --group-id="$GROUP_ID"
 ```
 
 If the output starts with `GROUP_ID_BAD`, the group id is not a number. Skip that group. Do not put the id in the chat.

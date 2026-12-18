@@ -18,6 +18,7 @@ Requirements: bash and python3 3.9 or later. `package-extension.sh` also needs `
 | [`idstack-manifest-merge`](#idstack-manifest-merge) | Replaces manifest sections in one atomic write | Each skill that writes a manifest section |
 | [`idstack-slugify`](#idstack-slugify) | Makes the `<course-slug>` folder name | Each skill that writes to `.idstack/exports/` |
 | [`idstack-report-section`](#idstack-report-section) | Builds a report one approved section at a time | The skills that write a report |
+| [`idstack-canvas-api`](#idstack-canvas-api) | Manages `.idstack/canvas.env` and calls the Canvas REST API | `/idstack:course-import` (Path C), `/idstack:course-export` (Path B) |
 | [`idstack-canvas-diff`](#idstack-canvas-diff) | Shows what a push to Canvas changes, with conflicts. Reads only | You, by hand (no skill calls it yet) |
 | [`idstack-ste-check`](#idstack-ste-check) | Finds some ASD-STE100 problems in a file | Each skill, `idstack-report-section`, the tests |
 | [`idstack-moodle-import`](#idstack-moodle-import) | Reads a Moodle course through the web services | `/idstack:course-import` (Path F) |
@@ -427,6 +428,38 @@ Report path: .idstack/exports/intro-to-biology-101/needs-analysis.md
 $ scripts/idstack-report-section approve .idstack/exports/intro-to-biology-101/needs-analysis.md --draft draft.md
 SECTION_APPROVED: Findings
 ```
+
+## idstack-canvas-api
+
+`idstack-canvas-api` manages `.idstack/canvas.env` and sends Canvas LMS API requests for `/idstack:course-import` (Path C) and `/idstack:course-export` (Path B). It reads `.idstack/canvas.env` as plain key-value text without shell execution and validates `CANVAS_BASE_URL` (HTTPS only, no `@`, `?`, `#`, whitespace or quotes), `CANVAS_COURSE_ID` (digits only) and `CANVAS_TOKEN` (no whitespace, quotes, backslashes or shell metacharacters) on every call. `curl` gets the token and `proto = "=https"` only on stdin (`curl -q -K - -s -g --max-time 60`), never in arguments, logs or output.
+
+```bash
+scripts/idstack-canvas-api setup --url=<https://...> --course-id=<id> [--push-dir]
+scripts/idstack-canvas-api validate
+scripts/idstack-canvas-api check-course
+scripts/idstack-canvas-api get {course|modules|assignments|pages|discussions|outcome-groups|outcomes} [--group-id=<id>]
+scripts/idstack-canvas-api push-module --position=<n>
+scripts/idstack-canvas-api push-page --module-id=<id>
+scripts/idstack-canvas-api push-assignment --module-id=<id> --points=<n>
+scripts/idstack-canvas-api push-discussion --module-id=<id>
+```
+
+| Subcommand | Effect |
+|------------|--------|
+| `setup` | Validates the URL and course ID, writes `.idstack/canvas.env` (mode `0600`) while keeping only a valid existing token, and adds `canvas.env` (and `canvas-push/` with `--push-dir`) to `.idstack/.gitignore`. |
+| `validate` | Calls `GET /api/v1/users/self` and prints `HTTP: <code>` and the first 5 lines of the body. |
+| `check-course` | Calls `GET /api/v1/courses/<course_id>` and prints the body and `HTTP: <code>`. |
+| `get` | Reads the selected course endpoint (`per_page=50`; `course` prints the first 200 lines). `outcomes` validates `--group-id` as digits (`GROUP_ID_BAD`) before calling `curl`. |
+| `push-module`, `push-page`, `push-assignment`, `push-discussion` | Reads `.idstack/canvas-push/title.txt` (and `body.html` for pages, assignments and discussions), looks up existing items by title, creates and attaches missing items, and deletes `.idstack/canvas-push/` on exit. |
+
+| Exit | Meaning |
+|------|---------|
+| 0 | Done |
+| 2 | Bad arguments, missing or invalid `.idstack/canvas.env`, or missing/invalid push files or values |
+| 4 | File write error |
+| 5 | Canvas request failed (curl error, timeout of 60 seconds, or non-2xx HTTP status on push) |
+
+Files: reads and writes `.idstack/canvas.env` and `.idstack/.gitignore`; push subcommands read and remove `.idstack/canvas-push/`. Loads `scripts/lib/canvas_settings.py`.
 
 ## idstack-canvas-diff
 

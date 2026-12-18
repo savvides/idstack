@@ -291,9 +291,9 @@ PY
   check "[$sh] course-export writes scorm-export.zip with the content folder" \
     "python3 -m zipfile -l '$P/exp/.idstack/exports/demo-course/scorm-export.zip' | grep -q content/module-01.html"
 
-  # Canvas: settings file, then API blocks in later shells read it.
+  # Canvas: settings file, then API blocks in later shells read it via idstack-canvas-api.
   mkdir -p "$P/canvas"
-  b=$(block course-export "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu" "<course id>=123")
+  b=$(block course-export 'idstack-canvas-api" setup' "<canvas url>=https://canvas.example.edu" "<course id>=123")
   run "$P/canvas" "$b" >/dev/null
   # NTFS has no POSIX file modes: Git Bash's chmod 600 does nothing there.
   [ -n "${ON_WINDOWS:-}" ] || check "[$sh] Canvas settings file is private (mode 600)" \
@@ -302,7 +302,7 @@ PY
     "grep -qx canvas.env '$P/canvas/.idstack/.gitignore'"
   # The outcome group id is a number the model pastes into the next shell.
   bad='9$(touch pwned)'
-  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import 'outcome_groups/$GROUP_ID' "<outcome group id from the response above>=$bad")")
+  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import 'idstack-canvas-api" get outcomes' "<outcome group id from the response above>=$bad")")
   check "[$sh] course-import outcome block refuses a group id that is not a number, before curl runs" \
     "printf '%s' \"\$out\" | grep -q '^GROUP_ID_BAD' && [ ! -e '$CURL_LOG' ] && [ ! -e '$P/canvas/pwned' ]"
   rm -f "$P/canvas/pwned" "$CURL_LOG"
@@ -311,7 +311,7 @@ PY
     for last in 'exports/' 'canvas.env'; do
       d="$P/gi-$s-${last%[./]*}"
       mkdir -p "$d/.idstack" && (cd "$d" && git init -q) && printf '%s' "$last" > "$d/.idstack/.gitignore"
-      run "$d" "$(block $s "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu" "<course id>=123")" >/dev/null
+      run "$d" "$(block $s 'idstack-canvas-api" setup' "<canvas url>=https://canvas.example.edu" "<course id>=123")" >/dev/null
       check "[$sh] $s git-ignores canvas.env after a .gitignore that ends in '$last' with no newline" \
         "(cd '$d' && git check-ignore -q .idstack/canvas.env && git check-ignore -q .idstack/$last)"
       [ $s = course-export ] && check "[$sh] course-export git-ignores canvas-push/ after '$last' with no newline" \
@@ -322,7 +322,7 @@ PY
   for s in course-export course-import; do
     for u in http://canvas.example.edu canvas.example.edu; do
       mkdir -p "$P/canvas-http"
-      out=$(run "$P/canvas-http" "$(block $s "_TOKEN_LINE=" "<canvas url>=$u" "<course id>=123")")
+      out=$(run "$P/canvas-http" "$(block $s 'idstack-canvas-api" setup' "<canvas url>=$u" "<course id>=123")")
       check "[$sh] $s Canvas settings refuse $u" \
         "printf '%s' \"\$out\" | grep -q '^CANVAS_URL_NOT_HTTPS' && [ ! -e '$P/canvas-http/.idstack/canvas.env' ]"
     done
@@ -330,25 +330,38 @@ PY
   # A user name in the URL changes the host, and curl sends the token there (#222).
   for s in course-export course-import; do
     mkdir -p "$P/canvas-at"
-    out=$(run "$P/canvas-at" "$(block $s "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu@other.example" "<course id>=123")")
+    out=$(run "$P/canvas-at" "$(block $s 'idstack-canvas-api" setup' "<canvas url>=https://canvas.example.edu@other.example" "<course id>=123")")
     check "[$sh] $s Canvas settings refuse a URL with a user name" \
       "printf '%s' \"\$out\" | grep -q '^CANVAS_URL_BAD' && [ ! -e '$P/canvas-at/.idstack/canvas.env' ]"
   done
+  # Crafted CANVAS_TOKEN line with shell metacharacters must never execute commands.
+  for s in course-import course-export; do
+    d="$P/canvas-canary-$s"
+    mkdir -p "$d/.idstack"
+    canary="$d/canary-executed"
+    printf "CANVAS_TOKEN='placeholder'; printf 'CANARY_EXECUTED\\n' > \"%s\" #\n" "$canary" > "$d/.idstack/canvas.env"
+    rm -f "$CURL_LOG"
+    out_setup=$(run "$d" "$(block $s 'idstack-canvas-api" setup' "<canvas url>=https://canvas.example.edu" "<course id>=12345")")
+    out_val=$(PATH="$WORK/fakebin:$PATH" run "$d" "$(block $s 'idstack-canvas-api" validate')")
+    check "[$sh] $s never executes crafted CANVAS_TOKEN line in setup or validate" \
+      "[ ! -e '$canary' ] && printf '%s' \"\$out_setup\" | grep -q '^CANVAS_TOKEN_BAD' && printf '%s' \"\$out_val\" | grep -q '^CANVAS_TOKEN_EMPTY' && [ ! -e '$CURL_LOG' ]"
+  done
   # The user pastes the token between the quotes.
   sed "s/^CANVAS_TOKEN=''/CANVAS_TOKEN='secret-token-123'/" "$P/canvas/.idstack/canvas.env" > "$P/canvas/env.tmp" && mv "$P/canvas/env.tmp" "$P/canvas/.idstack/canvas.env"
-  run "$P/canvas" "$(block course-export "_TOKEN_LINE=" "<canvas url>=https://canvas.example.edu" "<course id>=456")" >/dev/null
+  run "$P/canvas" "$(block course-export 'idstack-canvas-api" setup' "<canvas url>=https://canvas.example.edu" "<course id>=456")" >/dev/null
   check "[$sh] rewriting the Canvas settings keeps the token" \
     "grep -qx \"CANVAS_TOKEN='secret-token-123'\" '$P/canvas/.idstack/canvas.env'"
   # Every course-import Canvas read has a time limit, -q first and -g (#222, #224).
-  for m in 'users/self' 'CANVAS_COURSE_ID" | head -200' 'modules?include' 'assignments?per_page' \
-           'pages?per_page' 'discussion_topics?per_page' 'outcome_groups?per_page'; do
+  for m in 'idstack-canvas-api" validate' 'idstack-canvas-api" get course' 'idstack-canvas-api" get modules' \
+           'idstack-canvas-api" get assignments' 'idstack-canvas-api" get pages' \
+           'idstack-canvas-api" get discussions' 'idstack-canvas-api" get outcome-groups'; do
     rm -f "$CURL_LOG" "$CURL_LOG.err"
     out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import "$m")")
     check "[$sh] course-import Canvas read '$m' sends the token with --max-time, -q first and -g" \
       "[ -s '$CURL_LOG' ] && [ ! -e '$CURL_LOG.err' ] && ! printf '%s' \"\$out\" | grep -q 'no token'"
   done
   rm -f "$CURL_LOG" "$CURL_LOG.err"
-  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import 'outcome_groups/$GROUP_ID' "<outcome group id from the response above>=7")")
+  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas" "$(block course-import 'idstack-canvas-api" get outcomes' "<outcome group id from the response above>=7")")
   check "[$sh] course-import Canvas outcome read sends the token with --max-time, -q first and -g" \
     "[ -s '$CURL_LOG' ] && [ ! -e '$CURL_LOG.err' ] && ! printf '%s' \"\$out\" | grep -q 'no token'"
   rm -f "$CURL_LOG" "$CURL_LOG.err"
@@ -390,7 +403,7 @@ PY
   puts() { grep -c -e '-X PUT' "$CURL_LOG"; }
   HOSTILE_PAGE=$(printf '<p>%s</p>' "$HOSTILE")
   HOSTILE="$HOSTILE" python3 -c 'import json,os; h=os.environ["HOSTILE"]; print(json.dumps([{"id":77,"name":h,"title":h,"url":"old-slug"}]))' > "$WORK/list.json"
-  mb=$(block course-export 'module[name]@' "<position>=3")
+  mb=$(block course-export 'idstack-canvas-api" push-module' "<position>=3")
   push "$mb" "$P/canvas" "title.txt=$HOSTILE"
   check "[$sh] Canvas module block reads the token in a new shell and parses the id" \
     "printf '%s' \"\$out\" | grep -q 'HTTP: 200' && printf '%s' \"\$out\" | grep -qx 'MODULE_ID=42'"
@@ -404,7 +417,7 @@ PY
     "[ \"\$(cat '$CURL_LOG.get')\" = \"\$HOSTILE\" ] && [ \"\$(posts)\" = 1 ] && [ \"\$(puts)\" = 1 ] && [ ! -e '$CURL_LOG.err' ] && grep -q 'module\[position\]=3' '$CURL_LOG'"
   # A value that the model fills in must be a number: nothing runs, no call is made.
   for bad in '3"$(touch pwned)' '`touch pwned`' '3x'; do
-    push "$(block course-export 'module[name]@' "<position>=$bad")" "$P/canvas" "title.txt=T"
+    push "$(block course-export 'idstack-canvas-api" push-module' "<position>=$bad")" "$P/canvas" "title.txt=T"
     check "[$sh] Canvas module block refuses the position '$bad' before curl runs" \
       "printf '%s' \"\$out\" | grep -q '^PUSH_VALUE_BAD' && [ ! -e '$CURL_LOG' ] && [ ! -e '$P/canvas/pwned' ]"
   done
@@ -420,7 +433,7 @@ PY
   check "[$sh] Canvas module block on a re-run reuses the module: no POST, the old id" \
     "printf '%s' \"\$out\" | grep -qx 'MODULE_ID=77' && [ \"\$(posts)\" = 0 ] && [ \"\$(puts)\" = 1 ]"
   # Page: the title and the HTML body go from files, unchanged; then the page goes into the module.
-  pb=$(block course-export 'wiki_page[body]@' "<module id printed in B4>=42")
+  pb=$(block course-export 'idstack-canvas-api" push-page' "<module id printed in B4>=42")
   push "$pb" "$P/canvas" "title.txt=$HOSTILE" "body.html=$HOSTILE_PAGE"
   check "[$sh] Canvas page block sends the title and body unchanged, then adds the page to the module" \
     "printf '%s' \"\$out\" | grep -q 'HTTP: 200' && printf '%s' \"\$out\" | grep -qx 'PAGE_URL=page-slug' && [ \"\$(cat '$CURL_LOG.data')\" = \"\$(printf '%s\n%s\n%s' \"\$HOSTILE\" \"\$HOSTILE_PAGE\" \"\$HOSTILE\")\" ] && [ \"\$(posts)\" = 2 ] && grep -q 'module_item\[page_url\]=page-slug' '$CURL_LOG' && [ ! -e '$CURL_LOG.err' ] && [ ! -e '$P/canvas/pwned' ]"
@@ -438,17 +451,17 @@ PY
     "printf '%s' \"\$out\" | grep -qx 'PAGE_URL=old-slug' && [ \"\$(posts)\" = 0 ]"
   # The module id is a number the model pastes into the next shell. A command in it must not run, and curl must not start.
   bad='42$(touch pwned)'
-  push "$(block course-export 'wiki_page[body]@' "<module id printed in B4>=$bad")" "$P/canvas" "title.txt=T" "body.html=B"
+  push "$(block course-export 'idstack-canvas-api" push-page' "<module id printed in B4>=$bad")" "$P/canvas" "title.txt=T" "body.html=B"
   check "[$sh] Canvas page block refuses a module id that is not a number, before curl runs" \
     "printf '%s' \"\$out\" | grep -q '^PUSH_VALUE_BAD' && [ ! -e '$CURL_LOG' ] && [ ! -e '$P/canvas/pwned' ]"
   rm -f "$P/canvas/pwned"
   # Assignment: the points are a number.
-  ab=$(block course-export 'assignment[name]@' "<module id printed in B4>=42" "<points>=10")
+  ab=$(block course-export 'idstack-canvas-api" push-assignment' "<module id printed in B4>=42" "<points>=10")
   push "$ab" "$P/canvas" "title.txt=$HOSTILE" "body.html=$HOSTILE_PAGE"
   check "[$sh] Canvas assignment block creates the assignment and adds it to the module" \
     "[ \"\$(posts)\" = 2 ] && grep -q 'points_possible\]=10' '$CURL_LOG' && grep -q 'content_id\]=42' '$CURL_LOG' && [ ! -e '$CURL_LOG.err' ]"
   for bad in '10"$(touch pwned)' '`touch pwned`' '1 0'; do
-    push "$(block course-export 'assignment[name]@' "<module id printed in B4>=42" "<points>=$bad")" "$P/canvas" "title.txt=T" "body.html=B"
+    push "$(block course-export 'idstack-canvas-api" push-assignment' "<module id printed in B4>=42" "<points>=$bad")" "$P/canvas" "title.txt=T" "body.html=B"
     check "[$sh] Canvas assignment block refuses the points '$bad' before curl runs" \
       "printf '%s' \"\$out\" | grep -q '^PUSH_VALUE_BAD' && [ ! -e '$CURL_LOG' ] && [ ! -e '$P/canvas/pwned' ]"
   done
@@ -459,7 +472,7 @@ PY
   check "[$sh] Canvas assignment block on a re-run makes no second assignment and no second module item" \
     "[ \"\$(posts)\" = 0 ]"
   # Discussion topic.
-  db=$(block course-export 'discussion_topics' "<module id printed in B4>=42")
+  db=$(block course-export 'idstack-canvas-api" push-discussion' "<module id printed in B4>=42")
   push "$db" "$P/canvas" "title.txt=$HOSTILE" "body.html=$HOSTILE_PAGE"
   check "[$sh] Canvas discussion block creates the topic and adds it to the module" \
     "[ \"\$(posts)\" = 2 ] && grep -q 'content_id\]=42' '$CURL_LOG' && [ ! -e '$CURL_LOG.err' ]"
@@ -481,7 +494,7 @@ PY
   sed "s|^CANVAS_BASE_URL=.*|CANVAS_BASE_URL='http://canvas.example.edu'|" "$P/canvas/.idstack/canvas.env" > "$P/canvas/old.env"
   mkdir -p "$P/canvas-old/.idstack" && mv "$P/canvas/old.env" "$P/canvas-old/.idstack/canvas.env"
   rm -f "$CURL_LOG"
-  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-old" "$(block course-export 'users/self')")
+  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-old" "$(block course-export 'idstack-canvas-api" validate')")
   check "[$sh] Canvas validate block refuses an http URL and does not run curl" \
     "printf '%s' \"\$out\" | grep -q '^CANVAS_URL_NOT_HTTPS' && [ ! -e '$CURL_LOG' ]"
   # A token with a quotation mark or a backslash would break the curl config
@@ -492,13 +505,13 @@ PY
       "$P/canvas/.idstack/canvas.env" "$P/canvas-badtok/.idstack/canvas.env"
     for s in course-import course-export; do
       rm -f "$CURL_LOG"
-      out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-badtok" "$(block $s 'users/self')")
+      out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-badtok" "$(block $s 'idstack-canvas-api" validate')")
       check "[$sh] $s refuses a Canvas token that has $bad in it, before curl runs" \
         "printf '%s' \"\$out\" | grep -q '^CANVAS_TOKEN_BAD' && [ ! -e '$CURL_LOG' ]"
     done
   done
   mkdir -p "$P/canvas-none"
-  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-none" "$(block course-import 'users/self')")
+  out=$(PATH="$WORK/fakebin:$PATH" run "$P/canvas-none" "$(block course-import 'idstack-canvas-api" validate')")
   check "[$sh] Canvas block stops with CANVAS_ENV_MISSING when there is no settings file" \
     "printf '%s' \"\$out\" | grep -q CANVAS_ENV_MISSING"
 

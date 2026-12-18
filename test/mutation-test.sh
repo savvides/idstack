@@ -1759,8 +1759,8 @@ expect_fail "the rendered landing test loses output that Chrome writes after it 
 # 63a-63f. Skill shell that breaks only in Claude Code's Bash tool (zsh, BSD
 # tools, a new shell for each call) comes back -> smoke-test must fail. Each
 # case puts back one form that the v3.7.0.1 fixes removed.
-shell_mutation "GNU-only head -n -1 returns to the Canvas push" \
-  skills/course-export/SKILL.md.tmpl "BODY=\$(printf '%s\\n' \"\$RESPONSE\" | sed '\$d')" 'BODY=$(printf '"'"'%s\n'"'"' "$RESPONSE" | head -n -1)'
+shell_mutation "GNU-only head -n -1 returns to a skill block" \
+  skills/course-export/SKILL.md.tmpl '"$_IDSTACK/scripts/idstack-canvas-api" validate' '"$_IDSTACK/scripts/idstack-canvas-api" validate | head -n -1'
 shell_mutation "the SCO loop word-splits an unquoted variable again" \
   skills/course-import/SKILL.md.tmpl "printf '%s\\n' \"\$SCO_HREFS\" | while IFS= read -r sco_href; do" 'for sco_href in $SCO_HREFS; do' test-skill-shell-zsh.sh
 # A cartridge symlink can make the manifest read print any local file. Guarded
@@ -1771,9 +1771,9 @@ shell_mutation "course-quality-review lists files with bare globs again" \
   skills/course-quality-review/SKILL.md.tmpl "_FILES=\$(find . -maxdepth 1" 'ls -la *.md *.docx 2>/dev/null; _FILES=$(find . -maxdepth 1'
 shell_mutation "the manifest-merge example writes a /tmp payload again" \
   templates/manifest-schema.md "--payload - <<'PAYLOAD'" "--payload /tmp/payload.json <<'PAYLOAD'"
-shell_mutation "a Canvas block forgets to load canvas.env" \
-  skills/course-import/SKILL.md.tmpl ". ./.idstack/canvas.env || { echo \"CANVAS_ENV_MISSING\"; exit 1; }
-printf 'header = \"Authorization: Bearer %s\"" "printf 'header = \"Authorization: Bearer %s\"" test-skill-shell-zsh.sh
+shell_mutation "a course-import block sources canvas.env" \
+  skills/course-import/SKILL.md.tmpl '"$_IDSTACK/scripts/idstack-canvas-api" validate' '. ./.idstack/canvas.env
+"$_IDSTACK/scripts/idstack-canvas-api" validate'
 shell_mutation "a report block stops printing the plugin template path" \
   skills/needs-analysis/SKILL.md.tmpl 'echo "Report template: $_IDSTACK/templates/report.md.tmpl"
 ' ''
@@ -2213,40 +2213,39 @@ shell_mutation "start writes an experience level that it does not check" \
   skills/start/SKILL.md.tmpl 'case "$_LEVEL" in novice|intermediate|expert) ;; *) echo "LEVEL_BAD: $_LEVEL"; exit 1 ;; esac
 ' '' test-skill-shell-zsh.sh
 
-# 68d. The Canvas assignment block accepts any points value again (#183).
-shell_mutation "the Canvas assignment block accepts text as points" \
-  skills/course-export/SKILL.md.tmpl "''|*[!0-9.]*) echo \"PUSH_VALUE_BAD: points" "''|NOPE) echo \"PUSH_VALUE_BAD: points" test-skill-shell-zsh.sh
+# 68d. The Canvas assignment push accepts any points value again (#183).
+suite_mutation "the Canvas assignment push accepts text as points" \
+  scripts/idstack-canvas-api "if not _POINTS_RE.fullmatch(points):" "if False:" test-canvas-api.py
 
-# 68e. The Canvas module block accepts any position again (#183).
-shell_mutation "the Canvas module block accepts text as the position" \
-  skills/course-export/SKILL.md.tmpl "''|*[!0-9]*) echo \"PUSH_VALUE_BAD: position" "''|NOPE) echo \"PUSH_VALUE_BAD: position" test-skill-shell-zsh.sh
+# 68e. The Canvas module push accepts any position again (#183).
+suite_mutation "the Canvas module push accepts text as the position" \
+  scripts/idstack-canvas-api "if not _DIGITS_RE.fullmatch(pos):" "if False:" test-canvas-api.py
 
-# 68f. A Canvas push call has no time limit again (#180).
-shell_mutation "a Canvas push call has no --max-time again" \
-  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -q -K - -s -g -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
+# 68f. A Canvas API call has no time limit again (#180).
+suite_mutation "a Canvas API call has no --max-time again" \
+  scripts/idstack-canvas-api "'-g', '--max-time', '60'," "'-g'," test-canvas-api.py
 
 # 68g. A Canvas push call goes on after an HTTP error again (#180).
-shell_mutation "a Canvas push call goes on after a non-2xx code" \
-  skills/course-export/SKILL.md.tmpl '    0:2??) ;;
-' '    0:*) ;;
-' test-skill-shell-zsh.sh
+suite_mutation "a Canvas push call goes on after a non-2xx code" \
+  scripts/idstack-canvas-api "if not (len(code) == 3 and code.startswith('2') and code.isdigit()):" "if False:" test-canvas-api.py
 
 # 68h. A Canvas push call that times out gets no plain message again (#180).
-shell_mutation "a Canvas push timeout has no plain message" \
-  skills/course-export/SKILL.md.tmpl '    28:*) echo "PUSH_FAILED: $_WHAT: Canvas did not answer in 60 seconds"; rm -rf .idstack/canvas-push; exit 1 ;;
-' '' test-skill-shell-zsh.sh
+suite_mutation "a Canvas push timeout has no plain message" \
+  scripts/idstack-canvas-api "    if rc == 28:
+        raise Stop(5, 'PUSH_FAILED: %s: Canvas did not answer in 60 seconds' % what)" "    if False:
+        pass" test-canvas-api.py
 
-# 68i. The Canvas module block makes a new module on a re-run again (#180).
-shell_mutation "the Canvas module block does not look for an existing module" \
-  skills/course-export/SKILL.md.tmpl 'if [ -n "$_FOUND" ]; then
-  MODULE_ID=$_FOUND;' 'if false; then
-  MODULE_ID=$_FOUND;' test-skill-shell-zsh.sh
+# 68i. The Canvas module push makes a new module on a re-run again (#180).
+suite_mutation "the Canvas module push does not look for an existing module" \
+  scripts/idstack-canvas-api "        if found:
+            module_id = found" "        if False:
+            module_id = found" test-canvas-api.py
 
-# 68j. The Canvas page block adds a second module item on a re-run again (#180).
-shell_mutation "the Canvas page block does not look for an existing module item" \
-  skills/course-export/SKILL.md.tmpl 'if [ -n "$_FOUND" ]; then
-  echo "ITEM_EXISTS: $_NAME"' 'if false; then
-  echo "ITEM_EXISTS: $_NAME"' test-skill-shell-zsh.sh
+# 68j. The Canvas page push adds a second module item on a re-run again (#180).
+suite_mutation "the Canvas page push does not look for an existing module item" \
+  scripts/idstack-canvas-api "        if item_found:
+            print('ITEM_EXISTS: %s' % title)" "        if False:
+            print('ITEM_EXISTS: %s' % title)" test-canvas-api.py
 
 # 68k. assessment-design stops passing the manifest stamp to the merge (#179).
 shell_mutation "assessment-design does not pass --expect-updated to the merge" \
@@ -2544,16 +2543,15 @@ shell_mutation "the writing-check block pastes the path into a double-quoted str
   skills/needs-analysis/SKILL.md.tmpl 'idstack-ste-check" "$_STE_PATH"; fi' 'idstack-ste-check" "<path>"; fi' test-skill-shell-zsh.sh
 
 # 81e. The Canvas settings take a URL with a user name again (#222).
-shell_mutation "the course-import Canvas settings take a URL with a user name" \
-  skills/course-import/SKILL.md.tmpl 'case "$_URL" in *\'"'"'*|*@*)' 'case "$_URL" in *\'"'"'*)' test-skill-shell-zsh.sh
-# 81f. A course-import Canvas read has no time limit again (#224).
-shell_mutation "a course-import Canvas read has no --max-time" \
-  skills/course-import/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' 'curl -q -K - -s -g \
-  "$CANVAS_BASE_URL/api/v1/courses/$CANVAS_COURSE_ID" | head -200' test-skill-shell-zsh.sh
-# 81g. A Canvas read lets ~/.curlrc in again: -q is not first (#222).
-shell_mutation "a course-export Canvas call does not start with -q" \
-  skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
+suite_mutation "Canvas settings take a URL with a user name" \
+  scripts/lib/canvas_settings.py "or u.username is not None or u.password is not None
+            or '@' in base" "or False" test-canvas-api.py
+# 81f. A Canvas API call lets ~/.curlrc in again: -q is not first (#222).
+suite_mutation "idstack-canvas-api does not start curl with -q" \
+  scripts/idstack-canvas-api "argv = ['curl', '-q', '-K'," "argv = ['curl', '-K'," test-canvas-api.py
+# 81g. Canvas settings accept a token with shell metacharacters again.
+suite_mutation "Canvas settings accept a token with shell metacharacters" \
+  scripts/lib/canvas_settings.py "    if _BAD_TOKEN_RE.search(token):" "    if False:" test-canvas-api.py
 
 # 82a. The dashboard and --context reader crash on a timeline line that is not an object again.
 suite_mutation "the timeline reader keeps a line that is not an object" \

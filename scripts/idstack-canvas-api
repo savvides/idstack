@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Canvas LMS API helper for /idstack:course-import and /idstack:course-export.
+
+Reads and writes .idstack/canvas.env as plain key-value text without shell
+execution. Validates CANVAS_BASE_URL (HTTPS only, no userinfo/@, query,
+fragment, whitespace or quotes), CANVAS_COURSE_ID (digits only), and
+CANVAS_TOKEN (no whitespace, quotes, backslashes or shell metacharacters) on
+every invocation. Sends the token to curl only on stdin (curl -q -K -), never
+in process arguments, logs, or output.
+
+Usage:
+  idstack-canvas-api setup --url URL --course-id ID [--push-dir]
+  idstack-canvas-api validate
+  idstack-canvas-api check-course
+  idstack-canvas-api get {course,modules,assignments,pages,discussions,outcome-groups,outcomes} [--group-id ID]
+  idstack-canvas-api push-module --position POS
+  idstack-canvas-api push-page --module-id ID
+  idstack-canvas-api push-assignment --module-id ID --points PTS
+  idstack-canvas-api push-discussion --module-id ID
+
+Exit codes:
+  0  done
+  2  bad arguments, bad/missing settings file, or missing/bad push values
+  4  file write error
+  5  Canvas request failed (curl error, timeout, or non-2xx HTTP status on push)
+
+Runs on Python 3.9+ standard library only.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, 'lib'))
+
+from canvas_settings import (  # noqa: E402
+    SETTINGS,
+    Stop,
+    load_settings,
+    write_settings,
+)
+
+PUSH_DIR = '.idstack/canvas-push'
+TITLE_FILE = os.path.join(PUSH_DIR, 'title.txt')
+BODY_FILE = os.path.join(PUSH_DIR, 'body.html')
+
+_DIGITS_RE = re.compile(r'^[0-9]{1,20}$')
+_POINTS_RE = re.compile(r'^[0-9]+(?:\.[0-9]+)?$')
+
+
+def curl_call(settings, url, extra_args=None):
+    """Run curl with token and proto=https on stdin only. Returns (rc, http_code, body)."""
+    _, _, token = settings
+    config = 'header = "Authorization: Bearer %s"\nproto = "=https"\n' % token
+    # -q must be first: it stops curl from reading ~/.curlrc, which can set a method or -L.
+    # -g: a {a,b} or [1-2] in the URL is text, not a set of requests that each get the token.
+    argv = ['curl', '-q', '-K', '-', '-s', '-g', '--max-time', '60', '-w', '\n%{http_code}']
+    if extra_args:
+        argv.extend(extra_args)
+    argv.append(url)
+    try:
+        p = subprocess.run(
+            argv,
+            input=config,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            encoding='utf-8',
+            errors='replace',
+        )
+    except OSError as e:
+        raise Stop(5, 'CANVAS_FAILED: idstack cannot run curl (%s).' % e)
+    body, sep, code = p.stdout.rpartition('\n')
+    if not sep:
+        code = p.stdout.strip()
+        body = ''
+    return p.returncode, code.strip(), body
+
+
+def cmd_setup(args):
+    abs_path, warning = write_settings(
+        args.url,
+        args.course_id,
+        path=SETTINGS,
+        gitignore_push_dir=args.push_dir,
+    )
+    if warning:
+        print(warning, file=sys.stderr)
+    print('Canvas settings file: %s' % abs_path)
+    return 0
+
+
+def cmd_validate(_args):
+    settings = load_settings(SETTINGS)
+    base, _, _ = settings
+    rc, code, body = curl_call(settings, '%s/api/v1/users/self' % base)
+    if rc == 28:
+        raise Stop(5, 'CANVAS_FAILED: Canvas did not answer in 60 seconds.')
+    if rc != 0:
+        raise Stop(5, 'CANVAS_FAILED: curl error %d.' % rc)
+    print('HTTP: %s' % code)
+    lines = body.splitlines()[:5]
+    if lines:
+        print('\n'.join(lines))
+    return 0
+
+
+def cmd_check_course(_args):
+    settings = load_settings(SETTINGS)
+    base, course, _ = settings
+    rc, code, body = curl_call(settings, '%s/api/v1/courses/%s' % (base, course))
+    if rc == 28:
+        raise Stop(5, 'CANVAS_FAILED: Canvas did not answer in 60 seconds.')
+    if rc != 0:
+        raise Stop(5, 'CANVAS_FAILED: curl error %d.' % rc)
+    if body:
+        print(body)
+    print('HTTP: %s' % code)
+    return 0
+
+
+def cmd_get(args):
+    resource = args.resource
+    if resource == 'outcomes':
+        gid = (args.group_id or '').strip()
+        if not _DIGITS_RE.fullmatch(gid):
+            raise Stop(2, 'GROUP_ID_BAD: %s' % gid)
+    settings = load_settings(SETTINGS)
+    base, course, _ = settings
+    if resource == 'outcomes':
+        path = 'courses/%s/outcome_groups/%s/outcomes?per_page=50' % (course, gid)
+    else:
+        paths = {
+            'course': 'courses/%s' % course,
+            'modules': 'courses/%s/modules?include[]=items&per_page=50' % course,
+            'assignments': 'courses/%s/assignments?per_page=50' % course,
+            'pages': 'courses/%s/pages?per_page=50' % course,
+            'discussions': 'courses/%s/discussion_topics?per_page=50' % course,
+            'outcome-groups': 'courses/%s/outcome_groups?per_page=50' % course,
+        }
+        path = paths[resource]
+    rc, code, body = curl_call(settings, '%s/api/v1/%s' % (base, path))
+    if rc == 28:
+        raise Stop(5, 'CANVAS_FAILED: Canvas did not answer in 60 seconds.')
+    if rc != 0:
+        raise Stop(5, 'CANVAS_FAILED: curl error %d.' % rc)
+    if resource == 'course':
+        lines = body.splitlines()[:200]
+        if lines:
+            print('\n'.join(lines))
+    elif body:
+        print(body)
+    return 0
+
+
+def _cleanup_push_dir():
+    shutil.rmtree(PUSH_DIR, ignore_errors=True)
+
+
+def _require_push_files(need_body=False):
+    if not os.path.isfile(TITLE_FILE):
+        raise Stop(2, 'PUSH_FILE_MISSING')
+    if need_body and not os.path.isfile(BODY_FILE):
+        raise Stop(2, 'PUSH_FILE_MISSING')
+    with open(TITLE_FILE, encoding='utf-8', errors='replace') as f:
+        return f.read().rstrip('\n')
+
+
+def _push_call(settings, what, url, extra_args=None):
+    rc, code, body = curl_call(settings, url, extra_args=extra_args)
+    if rc == 28:
+        raise Stop(5, 'PUSH_FAILED: %s: Canvas did not answer in 60 seconds' % what)
+    if rc != 0:
+        raise Stop(5, 'PUSH_FAILED: %s: curl error %d' % (what, rc))
+    if not (len(code) == 3 and code.startswith('2') and code.isdigit()):
+        raise Stop(5, 'PUSH_FAILED: %s: HTTP %s' % (what, code or '(none)'))
+    return code, body
+
+
+def _find_existing(settings, list_path, name_field, result_field, kind, title):
+    base, course, _ = settings
+    url = '%s/api/v1/courses/%s/%s' % (base, course, list_path)
+    code, body = _push_call(
+        settings,
+        '%s "%s" lookup' % (kind, title),
+        url,
+        extra_args=['-G', '--data-urlencode', 'search_term@%s' % TITLE_FILE, '-d', 'per_page=100'],
+    )
+    try:
+        items = json.loads(body)
+        if not isinstance(items, list):
+            raise ValueError('expected list')
+        for item in items:
+            if isinstance(item, dict) and item.get(name_field) == title:
+                val = item.get(result_field)
+                if val is not None and str(val) != '':
+                    return code, str(val)
+        return code, ''
+    except (ValueError, TypeError, KeyError):
+        raise Stop(5, 'PUSH_FAILED: %s "%s" lookup: idstack cannot read the list from Canvas' % (kind, title))
+
+
+def _extract_field(body, field, what):
+    try:
+        data = json.loads(body)
+        if isinstance(data, dict) and data.get(field) is not None:
+            return str(data[field])
+    except ValueError:
+        pass
+    raise Stop(5, 'PUSH_FAILED: %s: idstack cannot read %s from Canvas response' % (what, field))
+
+
+def cmd_push_module(args):
+    try:
+        title = _require_push_files(need_body=False)
+        pos = (args.position or '').strip()
+        if not _DIGITS_RE.fullmatch(pos):
+            raise Stop(2, 'PUSH_VALUE_BAD: position %s' % pos)
+        settings = load_settings(SETTINGS)
+        base, course, _ = settings
+        kind = 'module'
+        code, found = _find_existing(settings, 'modules', 'name', 'id', kind, title)
+        if found:
+            module_id = found
+            print('MODULE_EXISTS: %s' % title)
+        else:
+            code, body = _push_call(
+                settings,
+                '%s "%s"' % (kind, title),
+                '%s/api/v1/courses/%s/modules' % (base, course),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'module[name]@%s' % TITLE_FILE,
+                    '-d', 'module[position]=%s' % pos,
+                ],
+            )
+            module_id = _extract_field(body, 'id', '%s "%s"' % (kind, title))
+        code, _ = _push_call(
+            settings,
+            '%s "%s" publish' % (kind, title),
+            '%s/api/v1/courses/%s/modules/%s' % (base, course, module_id),
+            extra_args=['-X', 'PUT', '-d', 'module[published]=true'],
+        )
+        print('HTTP: %s' % code)
+        print('MODULE_ID=%s' % module_id)
+        return 0
+    finally:
+        _cleanup_push_dir()
+
+
+def cmd_push_page(args):
+    try:
+        title = _require_push_files(need_body=True)
+        module_id = (args.module_id or '').strip()
+        if not _DIGITS_RE.fullmatch(module_id):
+            raise Stop(2, 'PUSH_VALUE_BAD: module id %s' % module_id)
+        settings = load_settings(SETTINGS)
+        base, course, _ = settings
+        code, found = _find_existing(settings, 'pages', 'title', 'url', 'page', title)
+        if found:
+            page_url = found
+            print('PAGE_EXISTS: %s' % title)
+        else:
+            code, body = _push_call(
+                settings,
+                'page "%s"' % title,
+                '%s/api/v1/courses/%s/pages' % (base, course),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'wiki_page[title]@%s' % TITLE_FILE,
+                    '--data-urlencode', 'wiki_page[body]@%s' % BODY_FILE,
+                    '-d', 'wiki_page[published]=true',
+                ],
+            )
+            page_url = _extract_field(body, 'url', 'page "%s"' % title)
+        code, item_found = _find_existing(
+            settings, 'modules/%s/items' % module_id, 'title', 'id', 'module item for page', title
+        )
+        if item_found:
+            print('ITEM_EXISTS: %s' % title)
+        else:
+            code, _ = _push_call(
+                settings,
+                'module item for page "%s"' % title,
+                '%s/api/v1/courses/%s/modules/%s/items' % (base, course, module_id),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'module_item[title]@%s' % TITLE_FILE,
+                    '-d', 'module_item[type]=Page',
+                    '-d', 'module_item[page_url]=%s' % page_url,
+                    '-d', 'module_item[published]=true',
+                ],
+            )
+        print('HTTP: %s' % code)
+        print('PAGE_URL=%s' % page_url)
+        return 0
+    finally:
+        _cleanup_push_dir()
+
+
+def cmd_push_assignment(args):
+    try:
+        title = _require_push_files(need_body=True)
+        module_id = (args.module_id or '').strip()
+        if not _DIGITS_RE.fullmatch(module_id):
+            raise Stop(2, 'PUSH_VALUE_BAD: module id %s' % module_id)
+        points = (args.points or '').strip()
+        if not _POINTS_RE.fullmatch(points):
+            raise Stop(2, 'PUSH_VALUE_BAD: points %s' % points)
+        settings = load_settings(SETTINGS)
+        base, course, _ = settings
+        code, found = _find_existing(settings, 'assignments', 'name', 'id', 'assignment', title)
+        if found:
+            assign_id = found
+            print('ASSIGNMENT_EXISTS: %s' % title)
+        else:
+            code, body = _push_call(
+                settings,
+                'assignment "%s"' % title,
+                '%s/api/v1/courses/%s/assignments' % (base, course),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'assignment[name]@%s' % TITLE_FILE,
+                    '--data-urlencode', 'assignment[description]@%s' % BODY_FILE,
+                    '-d', 'assignment[points_possible]=%s' % points,
+                    '-d', 'assignment[submission_types][]=online_text_entry',
+                    '-d', 'assignment[submission_types][]=online_upload',
+                    '-d', 'assignment[published]=false',
+                ],
+            )
+            assign_id = _extract_field(body, 'id', 'assignment "%s"' % title)
+        code, item_found = _find_existing(
+            settings, 'modules/%s/items' % module_id, 'title', 'id', 'module item for assignment', title
+        )
+        if item_found:
+            print('ITEM_EXISTS: %s' % title)
+        else:
+            code, _ = _push_call(
+                settings,
+                'module item for assignment "%s"' % title,
+                '%s/api/v1/courses/%s/modules/%s/items' % (base, course, module_id),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'module_item[title]@%s' % TITLE_FILE,
+                    '-d', 'module_item[type]=Assignment',
+                    '-d', 'module_item[content_id]=%s' % assign_id,
+                    '-d', 'module_item[published]=true',
+                ],
+            )
+        print('HTTP: %s' % code)
+        print('ASSIGN_ID=%s' % assign_id)
+        return 0
+    finally:
+        _cleanup_push_dir()
+
+
+def cmd_push_discussion(args):
+    try:
+        title = _require_push_files(need_body=True)
+        module_id = (args.module_id or '').strip()
+        if not _DIGITS_RE.fullmatch(module_id):
+            raise Stop(2, 'PUSH_VALUE_BAD: module id %s' % module_id)
+        settings = load_settings(SETTINGS)
+        base, course, _ = settings
+        code, found = _find_existing(settings, 'discussion_topics', 'title', 'id', 'discussion', title)
+        if found:
+            topic_id = found
+            print('DISCUSSION_EXISTS: %s' % title)
+        else:
+            code, body = _push_call(
+                settings,
+                'discussion "%s"' % title,
+                '%s/api/v1/courses/%s/discussion_topics' % (base, course),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'title@%s' % TITLE_FILE,
+                    '--data-urlencode', 'message@%s' % BODY_FILE,
+                    '-d', 'published=false',
+                ],
+            )
+            topic_id = _extract_field(body, 'id', 'discussion "%s"' % title)
+        code, item_found = _find_existing(
+            settings, 'modules/%s/items' % module_id, 'title', 'id', 'module item for discussion', title
+        )
+        if item_found:
+            print('ITEM_EXISTS: %s' % title)
+        else:
+            code, _ = _push_call(
+                settings,
+                'module item for discussion "%s"' % title,
+                '%s/api/v1/courses/%s/modules/%s/items' % (base, course, module_id),
+                extra_args=[
+                    '-X', 'POST',
+                    '--data-urlencode', 'module_item[title]@%s' % TITLE_FILE,
+                    '-d', 'module_item[type]=Discussion',
+                    '-d', 'module_item[content_id]=%s' % topic_id,
+                    '-d', 'module_item[published]=true',
+                ],
+            )
+        print('HTTP: %s' % code)
+        print('TOPIC_ID=%s' % topic_id)
+        return 0
+    finally:
+        _cleanup_push_dir()
+
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        prog='idstack-canvas-api',
+        description='Canvas LMS API helper for /idstack:course-import and /idstack:course-export.',
+    )
+    sub = p.add_subparsers(dest='command')
+
+    s_setup = sub.add_parser('setup', help='Write .idstack/canvas.env (mode 0600) and update .idstack/.gitignore.')
+    s_setup.add_argument('--url', required=True, help='Canvas base URL (https://...)')
+    s_setup.add_argument('--course-id', required=True, help='Canvas numeric course ID')
+    s_setup.add_argument('--push-dir', action='store_true', help='Also add canvas-push/ to .idstack/.gitignore')
+    s_setup.set_defaults(func=cmd_setup)
+
+    s_val = sub.add_parser('validate', help='Validate credentials against /api/v1/users/self.')
+    s_val.set_defaults(func=cmd_validate)
+
+    s_chk = sub.add_parser('check-course', help='Verify course access via /api/v1/courses/<id>.')
+    s_chk.set_defaults(func=cmd_check_course)
+
+    s_get = sub.add_parser('get', help='Read a Canvas course resource.')
+    s_get.add_argument(
+        'resource',
+        choices=['course', 'modules', 'assignments', 'pages', 'discussions', 'outcome-groups', 'outcomes'],
+    )
+    s_get.add_argument('--group-id', default='', help='Outcome group ID (required for resource=outcomes)')
+    s_get.set_defaults(func=cmd_get)
+
+    s_mod = sub.add_parser('push-module', help='Create (or reuse) and publish a module from .idstack/canvas-push/.')
+    s_mod.add_argument('--position', required=True, help='1-based module position')
+    s_mod.set_defaults(func=cmd_push_module)
+
+    s_page = sub.add_parser('push-page', help='Create (or reuse) a page and add it to a module.')
+    s_page.add_argument('--module-id', required=True, help='Canvas module ID')
+    s_page.set_defaults(func=cmd_push_page)
+
+    s_asg = sub.add_parser('push-assignment', help='Create (or reuse) an assignment and add it to a module.')
+    s_asg.add_argument('--module-id', required=True, help='Canvas module ID')
+    s_asg.add_argument('--points', required=True, help='Points possible')
+    s_asg.set_defaults(func=cmd_push_assignment)
+
+    s_disc = sub.add_parser('push-discussion', help='Create (or reuse) a discussion topic and add it to a module.')
+    s_disc.add_argument('--module-id', required=True, help='Canvas module ID')
+    s_disc.set_defaults(func=cmd_push_discussion)
+
+    return p
+
+
+def main(argv=None):
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(encoding='utf-8')
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, 'command', None):
+        parser.print_usage(sys.stderr)
+        return 2
+    try:
+        return args.func(args)
+    except Stop as e:
+        print(str(e), file=sys.stderr)
+        return e.code
+
+
+if __name__ == '__main__':
+    sys.exit(main())
