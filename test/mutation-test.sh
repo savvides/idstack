@@ -828,18 +828,18 @@ expect_fail "service worker trusts content-script senders" "$WORK/r/test/test-ex
 
 # 28b. the course origin may carry a path or query again -> test-extension must fail.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = "target.origin !== origin || "
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    parsed.origin !== origin ||\n    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
+new = "    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
 PY
 expect_fail "course origin smuggles a path" "$WORK/r/test/test-extension.sh"
 
 # 28c. the course id may carry a path again -> test-extension must fail. fetch
 # normalizes '../' segments, so '../../users/self' is any credentialed GET on the host.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = " || !/^\\d+$/.test(courseId)"
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    typeof courseId !== 'string' ||\n    !/^\\d+$/.test(courseId)"
+new = "    typeof courseId !== 'string'"
 PY
 expect_fail "course id smuggles a path" "$WORK/r/test/test-extension.sh"
 
