@@ -1426,7 +1426,7 @@ expect_fail "the checker runs with an empty word list" python3 "$WORK/r/test/tes
 
 # 43b. The checker stops finding semicolons -> test-ste-check must fail.
 fresh
-mutate scripts/idstack-ste-check <<'PY'
+mutate scripts/lib/ste_check.py <<'PY'
 old = "        if ';' in part:\n"
 new = "        if '\\x00' in part:\n"
 PY
@@ -1434,7 +1434,7 @@ expect_fail "the checker misses a semicolon" python3 "$WORK/r/test/test-ste-chec
 
 # 43c. The description limit drifts from 25 to 26 words -> test-ste-check must fail.
 fresh
-sed -i.bak 's/^DESCRIPTIVE_MAX = 25$/DESCRIPTIVE_MAX = 26/' "$WORK/r/scripts/idstack-ste-check"
+sed -i.bak 's/^DESCRIPTIVE_MAX = 25$/DESCRIPTIVE_MAX = 26/' "$WORK/r/scripts/lib/ste_check.py"
 expect_fail "the checker accepts a 26-word description" python3 "$WORK/r/test/test-ste-check.py"
 
 # 43d. The checker loses its no-text guard -> test-ste-check must fail.
@@ -1449,7 +1449,7 @@ expect_fail "the checker accepts input that has no text" python3 "$WORK/r/test/t
 # 43e. The checker stops reporting an inline element that has no end tag -> test-ste-check
 # must fail. The text in that element is not examined, so a silent recovery lets it pass.
 fresh
-mutate scripts/idstack-ste-check <<'PY'
+mutate scripts/lib/ste_check.py <<'PY'
 old = "            self.problems.append(Problem(self.skip_line, 'html', "
 new = "            (lambda *a: None)(Problem(self.skip_line, 'html', "
 PY
@@ -2537,7 +2537,7 @@ suite_mutation "migrate prints a traceback for a list import_metadata" \
 
 # 81c. A section or other block wrapper ends a numbered step again (#229).
 suite_mutation "ste-check ends a numbered step at a section" \
-  scripts/idstack-ste-check "        if tag in STEP_END_TAGS:" "        if tag in STEP_END_TAGS or tag == 'section':" test-ste-check.py
+  scripts/lib/ste_check.py "        if tag in STEP_END_TAGS:" "        if tag in STEP_END_TAGS or tag == 'section':" test-ste-check.py
 
 # 81d. The writing check pastes the path into a double-quoted string again (#233).
 shell_mutation "the writing-check block pastes the path into a double-quoted string" \
