@@ -114,7 +114,7 @@ def _ensure_gitignore(gitignore_path, entries):
     if not to_add:
         return
     prefix = '\n' if existing and not existing.endswith('\n') else ''
-    with open(gitignore_path, 'a', encoding='utf-8') as f:
+    with open(gitignore_path, 'a', encoding='utf-8', newline='\n') as f:
         f.write(prefix + '\n'.join(to_add) + '\n')
 
 
@@ -150,7 +150,7 @@ def write_settings(url, course_id, path=SETTINGS, gitignore_push_dir=False):
             os.chmod(tmp, 0o600)
         except OSError:
             pass
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
             f.write(content)
         try:
             os.chmod(tmp, 0o600)

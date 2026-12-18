@@ -207,6 +207,10 @@ class CanvasApiTest(unittest.TestCase):
         if os.name != 'nt':
             mode = stat.S_IMODE(os.stat(env_path).st_mode)
             self.assertEqual(mode, 0o600)
+        with open(env_path, 'rb') as f:
+            self.assertNotIn(b'\r', f.read(), 'canvas.env must use LF line endings')
+        with open(os.path.join(self.proj, '.idstack', '.gitignore'), 'rb') as f:
+            self.assertNotIn(b'\r', f.read(), '.gitignore must use LF line endings')
         content = self.read('.idstack/canvas.env')
         self.assertEqual(
             content,
