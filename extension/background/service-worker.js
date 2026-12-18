@@ -113,13 +113,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       (async () => {
         try {
           const { origin, courseId } = request.payload || {};
-          // origin is spliced into a credentialed fetch URL: accept only a bare https
-          // origin and a numeric course id, so no path or query can ride along.
-          let target = null;
-          try { target = new URL(origin); } catch (e) { /* not a URL */ }
-          if (!target || target.protocol !== 'https:' || target.origin !== origin || !/^\d+$/.test(courseId)) {
-            throw new Error('The Canvas course URL is not correct.');
-          }
+          // crawlCanvasCourse validates that origin is a bare https origin and
+          // courseId is numeric before any credentialed fetch.
           const courseData = await crawlCanvasCourse(origin, courseId);
           if (!courseData.syllabus.trim() && courseData.assignments.length === 0) {
             throw new Error('This course has no syllabus text and no assignments for idstack to audit.');
