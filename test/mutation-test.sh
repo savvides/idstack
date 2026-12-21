@@ -707,8 +707,8 @@ expect_fail "demo cites Biggs as [Alignment-3] T2" "$WORK/r/test/test-extension.
 # 26c. the demo cites the nonexistent [Cognitive-2] again -> test-extension must fail.
 fresh
 mutate extension/background/parser-helper.js <<'PY'
-old = "'[CogLoad-1] Cognitive Load & Chunking'"
-new = "'[Cognitive-2] Cognitive Load & Chunking'"
+old = "'[CogLoad-1] Cognitive Load & Sequencing'"
+new = "'[Cognitive-2] Cognitive Load & Sequencing'"
 PY
 expect_fail "demo cites nonexistent [Cognitive-2]" "$WORK/r/test/test-extension.sh"
 
@@ -1692,8 +1692,8 @@ expect_fail "needs-analysis cites [CogLoad-19] as T1" "$WORK/r/test/smoke-test.s
 # must fail. Each code in the group must be at the tier of the group.
 fresh
 mutate skills/course-builder/SKILL.md.tmpl <<'PY'
-old = "**Novice learners** [CogLoad-4] [CogLoad-19] [T5]:\n"
-new = "**Novice learners** [CogLoad-4] [CogLoad-19] [T1]:\n"
+old = "**Novice learners** [CogLoad-21] [CogLoad-23] [CogLoad-1] [CogLoad-16] [T1]:\n"
+new = "**Novice learners** [CogLoad-21] [CogLoad-4] [CogLoad-19] [CogLoad-16] [T1]:\n"
 PY
 regen
 expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1702,12 +1702,12 @@ expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smok
 # must fail. The checker refuses this form, because the order of the tiers does
 # not show which tier belongs to which code.
 fresh
-mutate skills/course-builder/SKILL.md.tmpl <<'PY'
-old = "**Segmenting and spacing** [Multimedia-6] [T5] [CogLoad-6] [T2]:\n"
-new = "**Segmenting and spacing** [Multimedia-6] [CogLoad-6] [T2] [T5]:\n"
+mutate skills/course-quality-review/SKILL.md.tmpl <<'PY'
+old = "**Evidence:** [CogLoad-21] [T1] [CogLoad-19] [T5]\n"
+new = "**Evidence:** [CogLoad-21] [CogLoad-19] [T1] [T5]\n"
 PY
 regen
-expect_fail "course-builder gives two codes two tiers in one group" "$WORK/r/test/smoke-test.sh" "$WORK/r"
+expect_fail "course-quality-review gives two codes two tiers in one group" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 54a-54d. Small defects that the review of the follow-up fixes found.
 # 54a. needs-analysis only warns about an unreplaced course title again -> smoke-test
