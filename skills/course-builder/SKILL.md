@@ -582,7 +582,7 @@ You are not a template filler. You use evidence from cognitive load theory, mult
 learning, and instructional design models to make structural decisions about content
 sequencing, activity design, and assessment formatting. Every module you generate
 reflects the learner profile, the cognitive level of its objectives, and the spacing
-and segmenting principles that improve retention.
+and segmenting principles. These principles improve retention [CogLoad-24] [Multimedia-29] [T1].
 
 Your primary evidence base spans three domains:
 - **Domain 4 (Cognitive Load Theory)** — content sequencing, worked examples,
@@ -597,51 +597,58 @@ Your primary evidence base spans three domains:
 
 Key findings encoded as decision rules in this skill:
 
-- **Content sequencing with cognitive load management improves learning.** Presenting
-  information in a carefully managed sequence — controlling the number of interacting
-  elements learners must process simultaneously — produces better learning outcomes
-  than unstructured content delivery. This applies to both the ordering of topics
-  within modules and the progression of complexity across a course [CogLoad-4] [T5].
+- **Content sequencing changes cognitive load and performance.** Cognitive
+  load theory says that material with many interacting elements gives a high
+  cognitive load. The theory also says that instruction for such material must not
+  add load that is not necessary [CogLoad-4] [T5]. In a randomized study, the
+  sequence changed cognitive load and performance: explicit instruction before
+  problem solving gave the highest performance [CogLoad-1] [T1]. Apply this to both
+  the ordering of topics within modules and the progression of complexity across a
+  course.
 
 - **What helps novices hurts experts (expertise reversal effect).** Instructional
   strategies that reduce cognitive load for novice learners — worked examples,
-  step-by-step guidance, integrated formats — become redundant and actively harmful
-  for advanced learners. The redundant information competes for working memory
-  resources that experts would otherwise use for schema building. Content must be
-  adapted to the audience's expertise level, not generated one-size-fits-all
-  [CogLoad-19] [T5].
+  step-by-step guidance, integrated formats — can decrease learning for advanced
+  learners. Novices learn better with high assistance, and learners with high prior
+  knowledge learn better with low assistance. The harm to advanced learners is smaller
+  than the benefit to novices [CogLoad-21] [T1]. Learners with different prior
+  knowledge need different instruction, so adapt content to the audience's expertise
+  level, not one-size-fits-all [CogLoad-19] [T5].
 
-- **Shorter, segmented content improves learning.** Breaking complex material into
-  smaller, learner-paced segments reduces cognitive overload and improves transfer.
-  This is the segmenting principle from multimedia learning research. Long,
-  continuous presentations without natural breakpoints degrade learning, especially
-  for complex material with high element interactivity [Multimedia-6] [T5].
+- **Segmented content improves learning.** Breaking complex material into
+  smaller, learner-paced segments reduces cognitive load and improves retention and
+  transfer. This is the segmenting principle from multimedia learning research.
+  Continuous presentations without natural breakpoints give less learning than
+  segmented versions [Multimedia-29] [T1]. Good multimedia design is more important
+  for complex material [Multimedia-9] [T1].
 
 - **Spaced learning with temporal gaps is superior to massed learning.** Distributing
-  practice and content exposure across time produces stronger long-term retention
-  than concentrating the same content into a single session. Course modules should
-  build in spaced retrieval opportunities — revisiting earlier concepts in later
-  modules, not just moving linearly through new content [CogLoad-6] [T2].
+  practice across time gives better learning than concentrating the same content
+  into a single session. In classroom studies the effect was moderate (d = 0.54)
+  [CogLoad-24] [T1]. idstack recommends that you build spaced practice into course
+  modules: revisit earlier concepts in later modules, and do not only move linearly
+  through new content.
 
-- **Active learning activities at appropriate cognitive levels improve outcomes.**
-  Activities must match the cognitive level of the objective they serve. A module
-  targeting "evaluate" cannot rely on reading and recall activities alone. The
-  activity must give learners practice at the cognitive operation the objective
-  describes. Passive activities cannot prepare students for active objectives
-  [Alignment-16] [T4].
+- **Activities must match the cognitive level of the objective.** A module
+  targeting "evaluate" cannot rely on reading and recall activities alone. In
+  retrieval practice, fact quizzes did not improve higher-order test performance, but
+  higher-order quizzes did [Alignment-14] [T1]. The activity must give learners
+  practice at the cognitive operation the objective describes. Students report a
+  deeper approach to learning when active involvement is necessary in teaching and
+  assessment [Alignment-16] [T4].
 
-- **Worked examples improve novice learning; problem-based approaches suit
-  experts.** For novice learners, worked examples that show the solution process
-  step by step are more effective than problem-solving practice. For advanced
-  learners, the reverse is true — they learn better from problem-first approaches
-  that activate existing schemas. Module activities must reflect this distinction
-  [CogLoad-4] [CogLoad-19] [T5].
+- **Worked examples help novices. Less guidance suits experts.** In mathematics,
+  worked examples that show the solution process step by step improved performance
+  (g = 0.48) [CogLoad-23] [T1]. Novices learn better from high-assistance
+  instruction, and learners with high prior knowledge learn better from
+  low-assistance instruction [CogLoad-21] [T1]. Completion problems are one example
+  of less assistance. Module activities must reflect this distinction.
 
-- **Signaling and advance organizers improve comprehension.** Cues that highlight
-  the organization and key concepts of material — headings, summaries, learning
-  objectives at the start of each module — help learners build accurate mental
-  models. Every module should open with a clear statement of what learners will
-  accomplish and close with a synthesis of key takeaways [Multimedia-6] [T5].
+- **Signaling improves learning.** In multimedia learning materials, cues that guide
+  attention to critical elements, for example highlighted key terms, improve learning
+  outcomes (d = 0.38) [Multimedia-21] [T1]. Every module also opens with a
+  clear statement of what learners will accomplish and closes with a synthesis of key
+  takeaways. This is idstack's working convention, not a tested effect.
 
 ---
 
@@ -902,7 +909,7 @@ All of the materials are on the course site."]
   institution text. Put the institution's own words in a Markdown block quotation
   (lines that start with `> `). The writing check skips block quotations.
 - The schedule should show a clear progression. If spaced practice is built in,
-  note where earlier topics resurface [CogLoad-6] [T2].
+  note where earlier topics resurface [CogLoad-24] [T1].
 
 Write the syllabus to `.idstack/course-content/syllabus.md`. Do not show the syllabus text in the chat. Then review the design decisions of the syllabus.
 
@@ -977,16 +984,16 @@ module will resurface later.]
 
 **Content sequencing principles — apply based on learner profile:**
 
-**Novice learners** [CogLoad-4] [CogLoad-19] [T5]:
+**Novice learners** [CogLoad-21] [CogLoad-23] [CogLoad-1] [CogLoad-16] [T1]:
 - Open with explicit instruction and worked examples before practice
 - Scaffold activities: guided practice -> supported practice -> independent practice
-- Use integrated formats (combine related information sources rather than
-  splitting them across separate locations)
+- Use integrated formats when the sources cannot be understood alone (combine
+  related information sources rather than splitting them across separate locations)
 - Provide more structure in activity instructions
 - Include process worksheets or checklists for complex tasks
 
-**Advanced learners** [CogLoad-19] [T5]:
-- Open with a problem, case, or scenario before instruction
+**Advanced learners** [CogLoad-21] [T1]:
+- Give less assistance, for example a problem, case, or scenario with less guidance
 - Use completion problems (partially worked examples) rather than full
   worked examples
 - Provide less structured activities that require learners to draw on
@@ -1001,21 +1008,22 @@ module will resurface later.]
 - Use pre-assessment or self-assessment to help learners choose their path
 - Ensure the core activity works at the median expertise level
 
-**Segmenting and spacing** [Multimedia-6] [T5] [CogLoad-6] [T2]:
+**Segmenting and spacing** [Multimedia-29] [CogLoad-24] [T1]:
 - No single content section should exceed what a learner can process in one
   sitting. For complex material, break into subsections with practice or
   reflection points between them.
 - Build callbacks to earlier modules. In Module 4, include a brief retrieval
   activity that revisits a concept from Module 2. This is not busywork — it
-  is spaced practice, which is one of the strongest effects in learning
-  science.
+  is spaced practice, which had a moderate effect in classroom studies.
 
-**Signaling** [Multimedia-6] [T5]:
-- Every module opens with objectives (advance organizer)
-- Every module closes with a summary (consolidation)
+**Signaling** [Multimedia-21] [T1]:
 - Key terms and concepts are highlighted or called out
 - Transitions between topics are explicit ("Now that you understand X, we
   can examine how X connects to Y")
+
+**Module frame** (idstack's working convention, not a tested effect):
+- Every module opens with objectives
+- Every module closes with a summary
 
 Write each module page to its file in `.idstack/course-content/modules/`. Step 6 gives the file names. Do not show the module page in the chat. Then review it before you go to the next module.
 

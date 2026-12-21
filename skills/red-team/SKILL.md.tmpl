@@ -158,15 +158,14 @@ For every learning objective and assessment pair, challenge the alignment.
   [Alignment-7] [T4] — measurable verbs alone cannot guarantee correct Bloom's classification.
   [Alignment-12] [T4] — internal assumptions of revised Bloom's taxonomy require probing.
 - Flag any objective with no matching assessment (untested objective).
-  [Alignment-2] [T5] — constructive alignment requires every objective to be assessed.
+  [Alignment-1] [T5] — in constructive alignment, the assessment tasks address the objectives.
 - Flag any assessment with no matching objective (orphaned assessment).
-  [Alignment-2] [T5] — assessments without aligned objectives violate constructive alignment.
+  [Alignment-1] [T5] — in constructive alignment, each assessment task comes from an objective.
 
 **Activity → Objective match:**
 - Does the course include activities that prepare learners for each assessment?
 - Flag objectives where the assessment tests something learners never practiced.
   [Alignment-1] [T5] — constructive alignment requires objective-activity-assessment coherence.
-  [Alignment-16] [T4] — students perceive misalignment between activities and assessments as unfair.
 
 ### Dimension 2 — Evidence Verification
 
@@ -174,15 +173,13 @@ Check every evidence citation in the manifest or course design for accuracy.
 
 **Tier verification:**
 - Is each citation assigned the correct evidence tier?
-  [Evaluation-1] [T3] — evaluation rigor requires method-matched evidence claims.
 - Flag any citation where the tier seems too high for the study type.
-  [Evaluation-2] [T5] — program evaluation models define study-type-to-evidence-level mappings.
+  [Evaluation-20] [T3] — a meta-review found that most recent systematic reviews of K-12 education interventions had a high risk of bias. The label "review" alone does not show strong evidence.
 - Flag T4/T5 citations used to support high-stakes design decisions.
-  [Evaluation-5] [T5] — overreliance on low-tier evidence undermines validity.
 
 **Currency check (if WebSearch available):**
 - For each T1/T2 citation, search for newer meta-analyses or RCTs that might update or contradict the finding.
-  [Assessment-18] [T3] — systematic reviews of meta-analyses reveal how evidence evolves.
+  [Assessment-18] [T3] — an umbrella review found that the certainty of most meta-analyses was low or very low.
 - Only flag contradictions from clearly relevant papers. Ignore tangential matches.
 - Check for retractions of cited papers.
 - If WebSearch is unavailable, set `"mode": "limited"` in the findings file and add this text to `limitations`: "the currency check must have internet access."
@@ -194,24 +191,22 @@ Estimate cognitive load per module using proxy measures.
 **Limitation:** the manifest contains structure, not the actual content learners see. These are proxies based on structural indicators. Add this limitation to `limitations`.
 
 **Proxy indicators:**
-- Number of new concepts introduced per module (flag if >7).
+- Number of new concepts introduced per module (flag if >7). The value 7 is idstack's working threshold, not a research value.
   [CogLoad-4] [T5] — intrinsic load increases with element interactivity.
-  [CogLoad-5] [T5] — working memory capacity limits are real design constraints.
-  [CogLoad-6] [T2] — working memory resource depletion compounds across tasks.
-- Number of prerequisite concepts required (flag if prerequisites span >3 prior modules).
-  [CogLoad-1] [T1] — problem-solving support interacts with sequence to affect load.
+  [CogLoad-5] [T5] — instructional methods can manage working memory load.
+- Number of prerequisite concepts required (flag if prerequisites span >3 prior modules). The value 3 is idstack's working threshold, not a research value.
+  [Learner-21] [T3] — prior knowledge correlates strongly with knowledge after instruction.
 - Assessment complexity relative to objective Bloom's level.
-  [CogLoad-16] [T1] — format affects cognitive load independently of content.
+  [Alignment-14] [T1] — higher-order practice questions improved higher-order test performance. Fact questions did not.
 - Module sequencing: are related concepts spaced or massed?
   [CogLoad-24] [T1] — spaced practice gives better classroom learning than massed practice.
-  [CogLoad-13] [T5] — five strategies for optimizing instructional materials.
 
 **Expertise reversal check:**
 - Are scaffolds present that would hurt expert learners?
-  [CogLoad-19] [T5] — expertise reversal effect.
-  [CogLoad-11] [T5] — digital/online learning amplifies cognitive load concerns.
+  [CogLoad-21] [T1] — expertise reversal: novices learn more with high assistance, and experienced learners learn more with low assistance.
+  [CogLoad-11] [T5] — some digital design factors add extraneous load but can still help learning. Examine both effects.
 - Are there adaptive elements that adjust based on learner expertise?
-  [Learner-16] [T1] — differentiated instruction produces measurable gains.
+  [Learner-16] [T1] — in primary education, computer-based differentiation gave small to moderate gains. Ability grouping alone did not.
   [Learner-18] [T5] — personalized adaptive learning framework.
 
 ### Dimension 4 — Learner Persona Simulation
@@ -224,32 +219,29 @@ Simulate 4 learner personas walking through the course.
 - Can they access the content without assumed background?
   [Learner-14] [T5] — personalized education must account for starting knowledge.
 - Do early modules build sufficient foundation for later ones?
-  [CogLoad-1] [T1] — instructional sequence and problem-solving support interact for novices.
+  [CogLoad-1] [T1] — explicit instruction before problem solving gave the highest performance. Unsupported problem solving first gave more extraneous load.
 - Is the pacing appropriate for someone learning everything for the first time?
-  [Learner-6] [T1] — differentiated pacing produces measurable gains.
+  [CogLoad-21] [T1] — learners with low prior knowledge learn more from instruction with high assistance.
 
 **Persona B — Expert Learner** (expertise reversal risk)
 - Are there unnecessary scaffolds that would frustrate an expert?
-  [CogLoad-19] [T5] — expertise reversal effect.
+  [CogLoad-21] [T1] — expertise reversal: learners with high prior knowledge learn more with low assistance.
 - Can experts skip introductory content or are they forced through it?
-  [Learner-16] [T1] — effective differentiation allows bypassing known material.
+  [CogLoad-21] [T1] — learners with high prior knowledge learn more when they get less assistance.
 - Does the course adapt to prior knowledge or treat everyone as novice?
-  [Learner-11] [T4] — data-based differentiation responds to individual learner state.
 
 **Persona C — ESL Learner** (language complexity, cultural references)
 - Are key terms defined when first introduced?
-  [Access-4] [T4] — universal instructional design includes clear vocabulary introduction.
+  [Access-3] [T5] — UDL 3.0 Consideration 2.1: clarify vocabulary, symbols and language structures.
 - Are instructions clear without idiomatic expressions?
-  [CogLoad-11] [T5] — extraneous load from language complexity compounds online.
+  [Access-3] [T5] — UDL 3.0 Consideration 2.3: cultivate understanding and respect across languages and dialects.
 - Are cultural references universal or region-specific?
-  [Learner-13] [T4] — diverse student needs require culturally responsive design.
-- Is reading level appropriate? (Flag if above Flesch-Kincaid grade 10 for ESL audiences.)
-  [Learner-2] [T4] — differentiated instruction varies with language proficiency.
+  [Access-3] [T5] — UDL 3.0 Consideration 1.3: represent a diversity of perspectives and identities in authentic ways.
+- Is reading level appropriate? (Flag if above Flesch-Kincaid grade 10 for ESL audiences. This is idstack's working threshold, not a research value.)
 
 **Persona D — Learner with Accessibility Needs**
 - Do assessments offer alternative formats (extended time, alternative submission)?
   [Access-3] [T5] — UDL 3.0 requires multiple means of action and expression.
-  [Access-6] [T3] — universal design for instruction supports flexible assessment.
 - Are multimedia elements accessible (captions, transcripts, alt text)?
   [Access-1] [T5] — WCAG 2.1 requires text alternatives for non-text content.
   [Access-5] [T5] — universal design includes multimedia accessibility.
@@ -259,9 +251,9 @@ Simulate 4 learner personas walking through the course.
 
 **Per-persona checklist (evaluate for every module):**
 1. Can this persona access the content? [Access-4] [T4]
-2. Does this persona have the prerequisite knowledge? [CogLoad-1] [T1]
-3. Is the cognitive load appropriate for this persona's expertise level? [CogLoad-19] [T5]
-4. Does the assessment format work for this persona? [Assessment-8] [T1]
+2. Does this persona have the prerequisite knowledge? [Learner-21] [T3]
+3. Is the cognitive load appropriate for this persona's expertise level? [CogLoad-21] [T1]
+4. Does the assessment format work for this persona? [Access-3] [T5]
 5. Is the feedback practical for this persona? [Assessment-9] [T5]
 
 ### Dimension 5 — Prerequisite Chain Integrity
@@ -271,12 +263,11 @@ Trace prerequisite dependencies across all modules.
 **Check for:**
 - Circular dependencies (A requires B requires A).
 - Missing prerequisites (module assumes knowledge not taught earlier).
-  [CogLoad-1] [T1] — problem-solving support must match prerequisite state.
-  [Alignment-10] [T4] — high challenge without high support undermines learning.
+  [CogLoad-1] [T1] — unsupported problem solving before instruction gave more extraneous load and lower performance.
 - Orphaned content (nothing depends on it, no prerequisites).
   [Alignment-1] [T5] — every component must serve the objective chain.
 - Ordering violations (prerequisite module appears after the module that needs it).
-  [CogLoad-4] [T5] — intrinsic load becomes unmanageable when prereqs are unavailable.
+  [Learner-21] [T3] — prior knowledge correlates strongly with knowledge after instruction.
 
 ---
 
@@ -300,7 +291,7 @@ Write the findings to `.idstack/.red-team-findings.json` with the Write tool. Us
           "what_we_saw": "Objective 3 has no assessment.",
           "recommendation": "idstack recommends that you add an assessment for Objective 3.",
           "justification": "Each objective must have an assessment that measures it.",
-          "evidence": "[Alignment-2] [T5]"
+          "evidence": "[Alignment-1] [T5]"
         }
       ]
     }
@@ -395,7 +386,7 @@ Calculate the confidence score from the approved findings only:
   - Info = -1
 - Floor at 0
 
-Severity weights reflect that structural misalignment and cognitive overload are the strongest predictors of learner failure: [Alignment-14] [T1], [CogLoad-6] [T2].
+The severity weights are idstack's working values, not research values.
 
 Contextualize:
 - 80+ "High confidence" — minor issues only
@@ -403,7 +394,7 @@ Contextualize:
 - 40-59 "Low confidence, important gaps" — multiple problem dimensions
 - <40 "New design necessary" — structural issues across most dimensions
 
-Write one row for each severity, with the count and the deduction, for example `Critical findings: 2 x -15`. Then write one row for the confidence score and its band. Cite `[Alignment-14] [T1] [CogLoad-6] [T2]` in each row. This section replaces the "Confidence score" placeholder of the report.
+Write one row for each severity, with the count and the deduction, for example `Critical findings: 2 x -15`. Then write one row for the confidence score and its band. In each severity row, cite the evidence of the first approved finding with that severity. In the confidence score row, cite the evidence of the first approved finding. When there is no such finding, cite `[Alignment-1] [T5]`. This section replaces the "Confidence score" placeholder of the report.
 
 ### Step 4: Triage — choose fix scope
 

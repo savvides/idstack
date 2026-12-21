@@ -2,7 +2,7 @@
 
 > **Status: beta (v3.11.1.0).** Skills work end-to-end and ship behind a versioned plugin, but expect rough edges and breaking changes between minor versions while we shake out the rest of the workflow with real instructional designers. See [CHANGELOG.md](CHANGELOG.md) for what's new in the current release. [Tell us what's broken or missing.](https://forms.gle/6LDgDD1M6WWyYvME8)
 
-Decades of research say elaborated feedback improves learning. Cognitive load theory has been replicated for 30 years. Constructive alignment measurably raises grades. The evidence is strong, but most course design tools don't make it easy to apply.
+Elaborated feedback helps learners more than feedback that only marks an answer right or wrong [Assessment-10] [T1]. Meta-analyses support many principles of cognitive load theory and multimedia learning [Multimedia-9] [T1]. Constructive alignment gives a method to connect objectives, activities and assessments [Alignment-1] [T5]. The evidence exists, but most course design tools don't make it easy to apply.
 
 idstack is an open source copilot for instructional designers. It helps you do your job in two ways: it helps you apply the framework that you already use (ADDIE, backward design or SAM), and it supports each recommendation with peer-reviewed research. Runs in Claude Code. Rather than summarizing papers, idstack audits alignment matrices, flags cognitive load issues, classifies objectives against Bloom's taxonomy, and references the empirical evidence behind every recommendation.
 
@@ -86,7 +86,7 @@ idstack: QM structural review: 8 rows (3 pass, 5 flag).
          Do you approve the QM structural review section?
 ```
 
-The chat shows a short note and one question for each section. The tables, scores and citations go into the Markdown report. For example, the report for this course has the finding "All 8 assessments are auto-graded quizzes with no rubrics", the citation `[Assessment-8] [T1]` and the recommendation to run `/idstack:assessment-design`.
+The chat shows a short note and one question for each section. The tables, scores and citations go into the Markdown report. For example, the report for this course has the finding "All 8 assessments are auto-graded quizzes with no rubrics", the citation `[Assessment-10] [T1]` and the recommendation to run `/idstack:assessment-design`.
 
 You had a course in Canvas. Now you have an evidence-based audit with specific recommendations, evidence tiers, and cross-references to the skills that fix each issue. Two commands. Or just run `/idstack:pipeline` and it chains the 8-skill linear pipeline automatically (`course-import` branches in for existing courses, `learn` is a separate cross-project memory utility, and `start` is the first-run guide. These three, pipeline itself, and the four companion skills sit outside the linear chain, which is why pipeline runs 8 of the 16 skills).
 
@@ -468,10 +468,10 @@ Every recommendation includes an evidence tier so you know how strong the backin
 | Tier | What it means | Example |
 |------|--------------|---------|
 | **T1** | Meta-analyses and randomized controlled trials | "Elaborated feedback improves learning" (Wisniewski et al., 2020) |
-| **T2** | Quasi-experimental studies with controls | "Spaced practice beats massed practice" (Chen et al., 2018) |
-| **T3** | Systematic reviews, correlational meta-analyses | "Multi-level needs analysis is necessary" (Ferreira & Abbad, 2013) |
-| **T4** | Observational studies without comparison groups | "QM peer review improves course quality" (Zimmerman et al., 2020) |
-| **T5** | Expert opinion and theoretical frameworks | "Constructive alignment improves learning" (Biggs, 1996) |
+| **T2** | Quasi-experimental studies with controls | "Students had lower working memory test scores after massed practice than after spaced practice" (Chen et al., 2018) |
+| **T3** | Systematic reviews, correlational meta-analyses | "Most needs-analysis models do not examine multiple levels" (Ferreira & Abbad, 2013) |
+| **T4** | Observational studies without comparison groups | "Courses whose designers had QM training met QM standards more often" (Zimmerman et al., 2020) |
+| **T5** | Expert opinion and theoretical frameworks | "Align objectives, activities and assessments" (Biggs, 1996) |
 
 When the skill says "add elaborated feedback to your quizzes," it references T1 evidence from multiple meta-analyses rather than unverified opinion.
 
@@ -487,19 +487,19 @@ idstack encodes findings from a literature synthesis spanning 11 domains of inst
 | Domain | Tier range | Key Finding |
 |--------|------------|-------------|
 | Cognitive Load Theory | T1–T5 | Manage working memory load through sequencing, segmenting, and integration |
-| Multimedia Learning | T1–T5 | Spatial contiguity, signaling, and coherence reliably improve learning |
-| Formative Assessment | T1–T5 | Feedback that explains what to do next outperforms correctness-only feedback |
+| Multimedia Learning | T1–T5 | Spatial contiguity, signaling, and coherence improve learning in meta-analyses [Multimedia-9] [T1] |
+| Formative Assessment | T1–T5 | Elaborated feedback outperforms correctness-only feedback [Assessment-10] [T1] |
 | Constructive Alignment | T1–T5 | Objectives, activities, and assessments must form a coherent chain |
-| Online Course Quality | T1–T5 | QM standards + CoI presence predicts outcomes beyond compliance |
-| Needs Analysis | T1–T3 | Multi-level analysis is necessary but rarely done |
+| Online Course Quality | T1–T5 | QM gives design standards. CoI teaching presence has a moderate correlation with learning [Online-18] [T3] |
+| Needs Analysis | T1–T3 | Most needs-analysis models do not examine multiple levels [Needs-8] [T3] |
 | Accessibility & UDL | T1–T5 | WCAG 2.1 AA is the legal baseline; UDL 3.0 extends to design for learner variation |
 
 The tier ranges come from `evidence/references.md`. Most of the Constructive Alignment references are T4 and T5, and most of the Needs Analysis references are T3.
 
 **Cross-domain principles** (each is in 2 or more domains):
 1. Alignment is non-negotiable
-2. Expertise level changes which instructional moves help and which backfire
-3. Feedback quality matters more than feedback quantity
+2. Expertise level changes which instructional moves help and which backfire [CogLoad-21] [T1]
+3. The information in feedback changes how much it helps [Assessment-8] [T1]
 4. Cognitive load is the central design constraint
 5. Context determines model selection (no universal "best" approach)
 

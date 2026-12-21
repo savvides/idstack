@@ -28,9 +28,9 @@ export function getDemoAuditResult(payload = {}) {
       {
         severity: 'warning',
         tier: 'T1',
-        citation: '[Assessment-8] Formative Feedback Matrix',
+        citation: '[Assessment-19] Rubric Performance Criteria',
         observation: 'The assessment rubric does not give performance criteria for the middle levels of mastery.',
-        evidence: 'Wisniewski et al. (2020) [T1 meta-analysis, d=0.48]: Elaborated feedback and clear rubrics increase student self-regulation and achievement.',
+        evidence: 'Panadero et al. (2023) [T1 meta-analysis, g=0.45]: Rubrics have a moderate positive effect on academic performance.',
         recommendation: 'idstack recommends that you replace the general labels of each grade band with clear performance descriptors and milestone criteria.'
       },
       {
@@ -38,16 +38,16 @@ export function getDemoAuditResult(payload = {}) {
         tier: 'T5',
         citation: '[Alignment-1] Direct Constructive Alignment',
         observation: 'Learning objectives are at the analysis and synthesis levels, but the assessments measure only lower-order recall.',
-        evidence: 'Biggs (1996) [T5]: If the assessments do not align with the learning objectives, students use surface learning strategies.',
+        evidence: 'Biggs (1996) [T5]: In constructive alignment, the teaching methods and the assessment align with the performances of understanding in the objectives.',
         recommendation: 'idstack recommends that you add authentic problem-solving prompts and case analysis, not only multiple-choice recall questions.'
       },
       {
         severity: 'info',
         tier: 'T1',
-        citation: '[CogLoad-1] Cognitive Load & Chunking',
-        observation: 'The task instructions give many complex conditions in one long paragraph that has no segments.',
-        evidence: 'Costley et al. (2023) [T1]: Segmentation of complex tasks into a sequence of steps decreases extraneous cognitive load.',
-        recommendation: 'idstack recommends that you put multi-step assignment instructions into a numbered checklist or into milestone steps.'
+        citation: '[CogLoad-1] Cognitive Load & Sequencing',
+        observation: 'The task asks students to solve an open problem before it gives an explanation or a worked example.',
+        evidence: 'Costley et al. (2023) [T1]: In a randomized study, unsupported problem solving first gave the highest extraneous cognitive load. Explicit instruction first or supported problem solving first gave lower load.',
+        recommendation: 'idstack recommends that you give a short explicit explanation or a worked example before the open problem, or give support during the problem.'
       }
     ],
     improvedDraft: {
@@ -91,18 +91,18 @@ export function getDemoCourseAuditResult(payload = {}) {
       },
       {
         severity: 'warning',
-        tier: 'T2',
-        citation: '[CogLoad-6] Cognitive Load & Spaced Practice',
+        tier: 'T1',
+        citation: '[CogLoad-24] Spaced Practice',
         observation: 'The deadlines for the primary assignments are together in weeks 14-15. The course has no spaced formative checkpoints.',
-        evidence: 'Chen et al. (2018) [T2]: Distributed practice gives better long-term retention than massed practice of the same content in one session.',
+        evidence: 'Mawson et al. (2025) [T1 meta-analysis, d=0.54]: In classroom studies, distributed practice gave better learning than massed practice.',
         recommendation: 'idstack recommends that you divide the submissions into 3 deliverables in weeks 6, 10 and 14. Each deliverable adds to the one before it.'
       },
       {
         severity: 'info',
         tier: 'T1',
-        citation: '[Assessment-8] Formative Rubric Transparency',
+        citation: '[Assessment-19] Rubric Transparency',
         observation: 'The grading policy in the syllabus does not give clear performance criteria for collaborative group deliverables.',
-        evidence: 'Wisniewski et al. (2020) [T1 meta-analysis]: If students get analytic rubrics with milestone criteria before the task, their self-regulation and achievement increase.',
+        evidence: 'Panadero et al. (2023) [T1 meta-analysis, g=0.45]: Rubrics improve academic performance. Their effect on self-regulated learning was small and not significant.',
         recommendation: 'idstack recommends that you publish the multi-level analytic grading rubric when the first module opens.'
       }
     ],

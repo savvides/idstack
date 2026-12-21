@@ -91,7 +91,7 @@ The merge tool replaces only the named top-level sections, preserves every other
       "motivation_factors": [],
       "demographics": "",
       "access_constraints": [],
-      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. Prior knowledge is the primary differentiator."
+      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. idstack uses prior knowledge level to differentiate instruction."
     },
     "training_justification": {
       "justified": true,
