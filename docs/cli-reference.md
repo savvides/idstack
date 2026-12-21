@@ -405,7 +405,7 @@ The fact sections are Project context, Course information, Imported structure, R
 | 3 | The report does not exist (`append`, `approve`, `finish`) |
 | 4 | A write error. stdout gets `REPORT_WRITE_FAILED: <error>`, and the report does not change. |
 
-`append` examines the draft file before the report. A missing draft thus gives 2, not 3. Files: reads `evidence/references.md` and `VERSION` in the clone, and runs `scripts/idstack-ste-check`. Writes the report through a tempfile in the folder of the real file and a rename, and makes its folder (`init`). A symlinked report stays a link.
+`append` examines the draft file before the report. A missing draft thus gives 2, not 3. Files: reads `evidence/references.md` and `VERSION` in the clone, and imports the checker from `scripts/lib/ste_check.py` (the code that `scripts/idstack-ste-check` runs). Writes the report through a tempfile in the folder of the real file and a rename, and makes its folder (`init`). A symlinked report stays a link.
 
 ```bash
 $ cat draft.md

@@ -234,6 +234,7 @@ Logic used by more than one script — or that deserves a unit test — lives in
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` output into idstack's own entry
 - `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
 - `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
+- `scripts/lib/ste_check.py` — the ASD-STE100 checker: word list, Markdown/HTML/text parsers, `check_text`. Imported by `scripts/idstack-ste-check` and `scripts/idstack-report-section`
 
 Atomic file writes (manifest, reports, learnings): `mkstemp` in the directory of `os.path.realpath(target)`, then `shutil.copymode`, then `os.replace` onto the real path. Create the tempfile inside the `try`; on failure exit non-zero with the target unchanged.
 
