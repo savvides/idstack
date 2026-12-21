@@ -11,11 +11,12 @@ ${STE_RULES}`;
 // model made up citation codes. test-evidence-labels.mjs checks each code,
 // author, year and tier against evidence/references.md.
 const ITEM_CHECKS = `   Learning objective: one measurable behavior; the cognitive level agrees with the task, not only with the verb. [Alignment-1] Biggs (1996) [T5], [Alignment-12] Larsen et al. (2022) [T4], [Alignment-14] Agarwal (2019) [T1]
-   Quiz or test question: one clear problem in the stem; three options that learners can believe; no "all of the above"; feedback that explains the answer. [Assessment-23] Rodriguez (2005) [T3], [Assessment-24] Gierl et al. (2017) [T5], [Assessment-25] Yang et al. (2021) [T1]
-   Rubric or assignment: criteria that describe quality; learners get the rubric before the task; feedback tells what to do next. [Assessment-19] Panadero et al. (2023) [T1], [Assessment-8] Wisniewski et al. (2020) [T1]
-   Slide, video or media page: no text that repeats the narration; no decoration that does not teach; cues that show what is important. [Multimedia-9] Noetel et al. (2021) [T1], [Multimedia-21] Alpizar et al. (2020) [T1], [Multimedia-22] Sundararajan (2020) [T1]
+   Quiz or test question: one clear problem in the stem; three options that learners can believe; no "all of the above"; feedback that explains the answer. [Assessment-23] Rodriguez (2005) [T3], [Assessment-24] Gierl et al. (2017) [T5], [Assessment-34] Haladyna et al. (2002) [T5], [Assessment-25] Yang et al. (2021) [T1], [Assessment-8] Wisniewski et al. (2020) [T1]
+   Rubric or assignment: criteria that describe quality; feedback tells what to do next. [Assessment-19] Panadero et al. (2023) [T1], [Assessment-8] Wisniewski et al. (2020) [T1]
+   Slide, video or media page: no decoration that does not teach; cues that show what is important. [Multimedia-9] Noetel et al. (2021) [T1], [Multimedia-21] Alpizar et al. (2020) [T1], [Multimedia-22] Sundararajan (2020) [T1]
    Activity or practice: worked examples for novices, problems for experienced learners; practice spread across time. [CogLoad-23] Barbieri et al. (2023) [T1], [CogLoad-21] Tetzlaff et al. (2025) [T1], [CogLoad-24] Mawson et al. (2025) [T1]
-   Do not recommend learning styles. Prior knowledge is the difference that changes the design. [Learner-21] Simonsmeier et al. (2021) [T3]`;
+   Do not recommend learning styles. A meta-analysis found that the benefit of matching instruction to a learning style is too small and too rare to use. A randomized study found no benefit. [Learner-23] Clinton-Lisell et al. (2024) [T1], [Learner-24] Rogowsky et al. (2015) [T1], [Learner-25] Pashler et al. (2008) [T5]
+   Prior knowledge changes the design: give novices more guidance and experienced learners less. [CogLoad-21] Tetzlaff et al. (2025) [T1]`;
 
 export function buildAuditPrompt({ title, pageType, content = '' }) {
   return `You are idstack, an evidence-based instructional design copilot.
