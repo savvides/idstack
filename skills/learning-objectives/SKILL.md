@@ -589,16 +589,16 @@ the idstack evidence synthesis.
 
 Key findings encoded as decision rules in this skill:
 
-- **Constructive alignment improves student outcomes.** When objectives, activities, and
-  assessments target the same cognitive level, students perform better. Misalignment is
-  one of the most common and most fixable problems in course design [Alignment-1] [T5]
-  [Alignment-10] [T4].
+- **Constructive alignment** means that objectives, activities, and assessments target
+  the same cognitive level [Alignment-1] [T5]. In one programme, grades and student
+  satisfaction increased after the programme used it, but other factors can also
+  explain the change [Alignment-10] [T4].
 
 - **Use the revised Bloom's taxonomy (Anderson & Krathwohl) with BOTH dimensions.**
   The taxonomy has two axes: a knowledge dimension (factual, conceptual, procedural,
   metacognitive) and a cognitive process dimension (remember, understand, apply, analyze,
   evaluate, create). Classifying on only one axis — usually just picking a verb — misses
-  half the picture [Alignment-7] [T4].
+  half the picture [Alignment-12] [T4].
 
 - **Action verbs alone are insufficient for classifying cognitive levels.** The same verb
   can map to multiple Bloom's levels depending on context. "Analyze" in one objective
@@ -606,11 +606,10 @@ Key findings encoded as decision rules in this skill:
   might mean "recall the steps of an analysis procedure" (remember level). Verb-matching
   tables are a starting point, not a classification system [Alignment-12] [T4].
 
-- **Students do NOT need to master fact knowledge before higher-order learning.** The
-  assumption that learners must climb Bloom's from the bottom is not supported by
-  evidence. Retrieval practice at higher Bloom's levels directly enhances higher-order
-  outcomes. You can — and often should — engage learners at higher cognitive levels from
-  the start [Alignment-14] [T1].
+- **Students do not always need to master fact knowledge before higher-order learning.**
+  In experiments with middle-school and college students, higher-order and mixed
+  retrieval practice improved higher-order test scores, and fact-only practice did not
+  [Alignment-14] [T1]. You can engage learners at higher cognitive levels from the start.
 
 ## Evidence Tier Key
 
@@ -729,7 +728,7 @@ For each outcome the user provides:
    and measurable. "Understand the importance of ethics" is not measurable. "Evaluate a
    research proposal for ethical compliance using APA guidelines" is measurable.
 
-2. **Classify on BOTH dimensions of revised Bloom's taxonomy** [Alignment-7] [T4]:
+2. **Classify on BOTH dimensions of revised Bloom's taxonomy** [Alignment-12] [T4]:
 
    **Knowledge dimension:**
    - Factual — terminology, specific details, elements
@@ -773,8 +772,8 @@ this objective, do students:
   connections that the course does not teach explicitly.
 Which level do you want?"
 
-This matters because the classification drives activity and assessment alignment
-downstream. Getting it wrong here cascades [Alignment-12] [T4].
+This matters because later steps align the activities and the assessments to this
+classification. An error here goes into those steps.
 
 **Step review:** do the Step Review in the preamble. Section: `## Learning objectives`. Columns: `ID | Objective | Knowledge | Process | Justification | Evidence`.
 
@@ -790,8 +789,9 @@ After all objectives are drafted and classified, review the set as a whole.
 If the objectives follow a strict low-to-high Bloom's sequence (remember -> understand ->
 apply -> analyze -> evaluate -> create), flag it. Do not write this text in the chat. Put it in the SEQ row of the Step Review below, in the Recommendation, Justification and Evidence cells:
 
-"Your objectives follow a strict low-to-high Bloom's sequence. Evidence shows that students
-can start higher-order learning before they master facts [Alignment-14] [T1].
+"Your objectives follow a strict low-to-high Bloom's sequence. In experiments, higher-order and
+mixed retrieval practice improved higher-order test scores, and fact-only practice did not
+[Alignment-14] [T1].
 You can start some objectives at higher cognitive levels. For example, learners
 can start with an analysis or evaluation task and learn factual knowledge
 in context."
@@ -799,16 +799,19 @@ in context."
 **Cross-reference with learner profile (if available from manifest):**
 
 - **Novice learners:** A sequential build-up may be appropriate in some cases, but it is
-  not mandatory. Even novices can benefit from early exposure to higher-order tasks with
-  appropriate scaffolding. Note this nuance rather than assuming sequential is required.
+  not mandatory. Novices can also start with higher-order tasks, when instruction
+  follows the task. Problem solving followed by instruction gave better learning than
+  instruction first, but not for the youngest students (second to fifth grade)
+  [CogLoad-22] [T1]. Note this nuance rather than assuming sequential is required.
 
-- **Intermediate learners:** Sequential progression is likely unnecessary. These learners
-  have enough prior knowledge to engage at higher cognitive levels from the start. Flag
-  sequential objectives as potentially underestimating the audience.
+- **Intermediate learners:** idstack's working rule is that these learners do not need a
+  sequential progression, because they have some prior knowledge. Flag sequential
+  objectives as potentially underestimating the audience.
 
-- **Advanced learners:** Sequential progression is likely counterproductive. Lower-level
-  objectives (remember, understand) may add extraneous cognitive load for learners who
-  already have this knowledge [CogLoad-19] [T5]. Recommend starting at apply or higher.
+- **Advanced learners:** A sequential progression can be counterproductive. Lower-level
+  objectives (remember, understand) can add instruction that these learners do not need.
+  Instructional assistance that helps novices can reduce learning for experts
+  [CogLoad-21] [T1]. Recommend starting at apply or higher.
 
 - **Mixed audience:** Flag that one sequence does not serve all learners. Recommend that
   lower-level objectives become optional, or that a pre-assessment covers them.
@@ -817,7 +820,7 @@ Record any flags in the `expertise_reversal_flags` array for the manifest.
 
 **Step review:** do the Step Review in the preamble. Section: `## Sequence and expertise check`. Columns: `ID | Flag | Learner level | Recommendation | Justification | Evidence`.
 
-Write one row for each flag, with the IDs `SEQ-1`, `SEQ-2` and so on. Write the learner level as novice, intermediate, advanced, mixed or not known. Cite [Alignment-14] [T1] for a lock-step sequence and [CogLoad-19] [T5] for lower-level objectives for advanced learners. If you found no flag, write one row that tells that the sequence agrees with the learner level. Put only the approved flags in `expertise_reversal_flags`.
+Write one row for each flag, with the IDs `SEQ-1`, `SEQ-2` and so on. Write the learner level as novice, intermediate, advanced, mixed or not known. Cite [Alignment-14] [T1] for a lock-step sequence and [CogLoad-21] [T1] for lower-level objectives for advanced learners. If you found no flag, write one row that tells that the sequence agrees with the learner level. Put only the approved flags in `expertise_reversal_flags`.
 
 ---
 

@@ -629,7 +629,7 @@ expect_fail "course-audit button hidden on a course root" "$WORK/r/test/test-ext
 # 50 of an 80-assignment course without saying so.
 fresh
 mutate extension/background/canvas-crawler.js <<'PY'
-old = "assignmentsUrl = next ? next[1] : null;"
+old = "assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;"
 new = "assignmentsUrl = null;"
 PY
 expect_fail "canvas crawler ignores Link rel=next" node "$WORK/r/test/test-crawler.mjs"
@@ -644,8 +644,8 @@ p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 for old, new in [
     ("  for (let page = 1; assignmentsUrl; page++) {\n",
      "  try {\n  for (let page = 1; assignmentsUrl; page++) {\n"),
-    ("    assignmentsUrl = next ? next[1] : null;\n  }\n",
-     "    assignmentsUrl = next ? next[1] : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
+    ("    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n",
+     "    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
 ]:
     assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
     s = s.replace(old, new, 1)
@@ -707,8 +707,8 @@ expect_fail "demo cites Biggs as [Alignment-3] T2" "$WORK/r/test/test-extension.
 # 26c. the demo cites the nonexistent [Cognitive-2] again -> test-extension must fail.
 fresh
 mutate extension/background/parser-helper.js <<'PY'
-old = "'[CogLoad-1] Cognitive Load & Chunking'"
-new = "'[Cognitive-2] Cognitive Load & Chunking'"
+old = "'[CogLoad-1] Cognitive Load & Sequencing'"
+new = "'[Cognitive-2] Cognitive Load & Sequencing'"
 PY
 expect_fail "demo cites nonexistent [Cognitive-2]" "$WORK/r/test/test-extension.sh"
 
@@ -828,18 +828,18 @@ expect_fail "service worker trusts content-script senders" "$WORK/r/test/test-ex
 
 # 28b. the course origin may carry a path or query again -> test-extension must fail.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = "target.origin !== origin || "
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    parsed.origin !== origin ||\n    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
+new = "    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
 PY
 expect_fail "course origin smuggles a path" "$WORK/r/test/test-extension.sh"
 
 # 28c. the course id may carry a path again -> test-extension must fail. fetch
 # normalizes '../' segments, so '../../users/self' is any credentialed GET on the host.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = " || !/^\\d+$/.test(courseId)"
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    typeof courseId !== 'string' ||\n    !/^\\d+$/.test(courseId)"
+new = "    typeof courseId !== 'string'"
 PY
 expect_fail "course id smuggles a path" "$WORK/r/test/test-extension.sh"
 
@@ -1692,8 +1692,8 @@ expect_fail "needs-analysis cites [CogLoad-19] as T1" "$WORK/r/test/smoke-test.s
 # must fail. Each code in the group must be at the tier of the group.
 fresh
 mutate skills/course-builder/SKILL.md.tmpl <<'PY'
-old = "**Novice learners** [CogLoad-4] [CogLoad-19] [T5]:\n"
-new = "**Novice learners** [CogLoad-4] [CogLoad-19] [T1]:\n"
+old = "**Novice learners** [CogLoad-21] [CogLoad-23] [CogLoad-1] [CogLoad-16] [T1]:\n"
+new = "**Novice learners** [CogLoad-21] [CogLoad-4] [CogLoad-19] [CogLoad-16] [T1]:\n"
 PY
 regen
 expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -1702,12 +1702,12 @@ expect_fail "course-builder cites a group of T5 papers as T1" "$WORK/r/test/smok
 # must fail. The checker refuses this form, because the order of the tiers does
 # not show which tier belongs to which code.
 fresh
-mutate skills/course-builder/SKILL.md.tmpl <<'PY'
-old = "**Segmenting and spacing** [Multimedia-6] [T5] [CogLoad-6] [T2]:\n"
-new = "**Segmenting and spacing** [Multimedia-6] [CogLoad-6] [T2] [T5]:\n"
+mutate skills/course-quality-review/SKILL.md.tmpl <<'PY'
+old = "**Evidence:** [CogLoad-21] [T1] [CogLoad-19] [T5]\n"
+new = "**Evidence:** [CogLoad-21] [CogLoad-19] [T1] [T5]\n"
 PY
 regen
-expect_fail "course-builder gives two codes two tiers in one group" "$WORK/r/test/smoke-test.sh" "$WORK/r"
+expect_fail "course-quality-review gives two codes two tiers in one group" "$WORK/r/test/smoke-test.sh" "$WORK/r"
 
 # 54a-54d. Small defects that the review of the follow-up fixes found.
 # 54a. needs-analysis only warns about an unreplaced course title again -> smoke-test

@@ -24,7 +24,7 @@ const COURSE = { body: { name: 'Biology 101: Cell Systems', syllabus_body: '<p>W
 function canvasFetch(routes) {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
-    calls.push({ url, credentials: options.credentials });
+    calls.push({ url, credentials: options.credentials, redirect: options.redirect });
     const route = typeof routes === 'function' ? routes(url) : routes[url];
     if (!route) throw new TypeError(`Failed to fetch ${url}`);
     const headers = { 'Content-Type': 'application/json; charset=utf-8' };
@@ -48,6 +48,7 @@ assert.strictEqual(stripHtml('<p>Hello <strong>World</strong> &amp; Students<br>
   assert.strictEqual(courseData.title, 'Biology 101: Cell Systems');
   assert.ok(courseData.syllabus.includes('Analyze cellular metabolism'));
   assert.ok(calls.every((c) => c.credentials === 'include'), 'every Canvas GET must send session cookies');
+  assert.ok(calls.every((c) => c.redirect === 'error'), 'every Canvas GET must block redirects');
   assert.strictEqual(courseData.assignments.length, 80, 'crawler must follow Link rel="next"');
   assert.strictEqual(courseData.assignments[0].description, 'Analyze enzyme kinetics');
   assert.strictEqual(courseData.assignments[79].title, 'Assignment 80');
@@ -105,5 +106,44 @@ const demoResult = getDemoCourseAuditResult({ title: 'Biology 101: Cell Systems'
 assert.ok(demoResult.summary.keyTakeaway.includes('Course-Level Demo'));
 assert.ok(demoResult.findings.length >= 2);
 assert.ok(demoResult.improvedDraft.title.includes('Matrix'));
+
+// Test 9: invalid origin or courseId is refused before any fetch
+for (const [badOrigin, badCourseId] of [
+  ['http://canvas.test', '12345'],
+  ['https://canvas.test/extra', '12345'],
+  ['https://canvas.test?x=1', '12345'],
+  ['https://user@canvas.test', '12345'],
+  ['https://user:pass@canvas.test', '12345'],
+  ['not-a-url', '12345'],
+  [ORIGIN, '12345/users'],
+  [ORIGIN, '../999']
+]) {
+  const { fetchImpl, calls } = canvasFetch({});
+  await assert.rejects(crawlCanvasCourse(badOrigin, badCourseId, fetchImpl), /Canvas course URL is not correct/);
+  assert.strictEqual(calls.length, 0, `must not fetch for invalid target (${badOrigin}, ${badCourseId})`);
+}
+
+// Test 10: malicious Link rel="next" URLs are rejected without calling fetchImpl on them
+for (const badNext of [
+  'https://other-tenant.instructure.com/api/v1/courses/999/assignments?marker=ssrf-cross-origin',
+  'http://127.0.0.1:8080/internal-marker',
+  'http://canvas.test/api/v1/courses/12345/assignments?page=2',
+  'https://user@canvas.test/api/v1/courses/12345/assignments?page=2',
+  'https://user:pass@canvas.test/api/v1/courses/12345/assignments?page=2',
+  'https://canvas.test/api/v1/users/self',
+  'https://canvas.test/api/v1/courses/999/assignments?page=2',
+  'https://canvas.test/api/v1/courses/12345/assignments/../../999/assignments?page=2',
+  '//other-tenant.instructure.com/api/v1/courses/12345/assignments?page=2',
+  '/api/v1/courses/12345/assignments?page=2',
+  'not a url'
+]) {
+  const { fetchImpl, calls } = canvasFetch({
+    [COURSE_URL]: COURSE,
+    [PAGE1_URL]: { body: assignmentsFrom(1, 50), link: `<${badNext}>; rel="next"` }
+  });
+  await assert.rejects(crawlCanvasCourse(ORIGIN, '12345', fetchImpl), /Canvas next-page URL is not in this course/);
+  assert.strictEqual(calls.find((c) => c.url === badNext), undefined, `must not fetch invalid Link target ${badNext}`);
+  assert.ok(calls.every((c) => c.redirect === 'error'), 'every Canvas GET must pass redirect: error');
+}
 
 console.log('✅ Task 2 Canvas crawler tests passed.');

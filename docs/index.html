@@ -83,6 +83,7 @@
       --ink-muted:    #6b6358;
       --rule:         #e6e0d2;
       --rule-strong:  #d4cdb9;
+      --control-border: #857d6e;
       --accent:       #7a1f1f;
       --accent-blue:  #1d4a5e;
       --accent-soft:  #f4eae8;
@@ -93,6 +94,7 @@
       --hero-soft:    #dfe6e8;
       --hero-panel:   #0f2c39;
       --hero-rule:    #2b5263;
+      --hero-control-border: #6a96a8;
 
       --tier-1: #2f7a4a;
       --tier-2: #2864a8;
@@ -133,6 +135,7 @@
         --ink-muted:    #968f80;
         --rule:         #2c2a23;
         --rule-strong:  #3d3a30;
+        --control-border: #7c7668;
         --accent:       #d97461;
         --accent-blue:  #6aa6e3;
         --accent-soft:  #2a1d1a;
@@ -141,6 +144,7 @@
         --hero-bg:      #10232c;
         --hero-panel:   #0b1a21;
         --hero-rule:    #24414e;
+        --hero-control-border: #5d899b;
 
         --tier-1: #5fc185;
         --tier-2: #6aa6e3;
@@ -389,7 +393,7 @@
     }
     .copy-btn {
       background: transparent;
-      border: 1px solid var(--rule-strong);
+      border: 1px solid var(--control-border);
       border-radius: 2px;
       padding: 0.4rem 0.75rem;
       min-height: var(--tap-min);
@@ -404,7 +408,7 @@
     .copy-btn:hover { color: var(--ink); border-color: var(--ink-muted); }
     .copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .copy-btn[data-copied="true"] { color: var(--tier-1); border-color: var(--tier-1); }
-    .install-pill .copy-btn { color: var(--hero-soft); border-color: var(--hero-rule); }
+    .install-pill .copy-btn { color: var(--hero-soft); border-color: var(--hero-control-border); }
     .install-pill .copy-btn:hover { color: var(--hero-ink); border-color: var(--hero-soft); }
     .install-pill .copy-btn:focus-visible { outline-color: var(--hero-ink); }
     .install-pill .copy-btn[data-copied="true"] { color: var(--hero-ink); border-color: var(--hero-ink); }
@@ -852,7 +856,7 @@
       align-items: center;
       min-height: var(--tap-min);
       padding: 0 1.1rem;
-      border: 1px solid var(--rule-strong);
+      border: 1px solid var(--control-border);
       background: var(--raised);
       color: var(--ink);
       font-size: 0.95rem;
@@ -1147,11 +1151,6 @@
       max-width: 460px;
       gap: 0;
     }
-    @media (max-width: 480px) {
-      .footer-signup { flex-direction: column; gap: 0.5rem; }
-      .footer-signup input[type="email"] { border-right: 1px solid var(--rule); border-radius: 2px; }
-      .footer-signup button { border-radius: 2px; width: 100%; }
-    }
     .footer-signup label {
       position: absolute;
       width: 1px; height: 1px;
@@ -1167,12 +1166,12 @@
       font-size: 0.9rem;
       background: var(--raised);
       color: var(--ink);
-      border: 1px solid var(--rule);
+      border: 1px solid var(--control-border);
       border-right: none;
       border-radius: 2px 0 0 2px;
-      outline: none;
     }
     .footer-signup input[type="email"]:focus { border-color: var(--accent); }
+    .footer-signup input[type="email"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; position: relative; z-index: 1; }
     .footer-signup input[type="email"]::placeholder { color: var(--ink-muted); }
     .footer-signup button {
       min-height: var(--tap-min);
@@ -1188,6 +1187,11 @@
     }
     .footer-signup button:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
     .footer-signup button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 480px) {
+      .footer-signup { flex-direction: column; gap: 0.5rem; }
+      .footer-signup input[type="email"] { border-right: 1px solid var(--control-border); border-radius: 2px; }
+      .footer-signup button { border-radius: 2px; width: 100%; }
+    }
     .signup-note {
       margin-top: 0.55rem;
       font-size: 0.82rem;
@@ -1287,7 +1291,7 @@
           <div class="session-finding">
             <p class="finding-tags"><span class="severity severity-warning">warning</span> <span class="tier tier-1">T1</span></p>
             <p class="finding-title">All 8 assessments are auto-graded quizzes with no rubrics</p>
-            <p><span class="finding-label">Justification</span>Elaborated feedback produces larger learning gains than correctness-only feedback. <span class="cite-pill">[Assessment-8] [T1]</span></p>
+            <p><span class="finding-label">Justification</span>Elaborated feedback produces larger learning gains than correctness-only feedback. <span class="cite-pill">[Assessment-10] [T1]</span></p>
           </div>
 
           <p class="session-line session-more"><span class="session-who"></span><span class="session-said">+ 3 more flags in the report, for example: only 4 of 12 modules state learning objectives.</span></p>
@@ -1521,37 +1525,37 @@
         <li class="evidence-row">
           <h3 class="evidence-row-title">Formative Assessment &amp; Feedback</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 65% at T1, 4% at T2, 15% at T3, 4% at T4, 12% at T5" data-tiers="17,1,4,1,3" style="width:100%"><span class="t1" style="width:65.38%"></span><span class="t2" style="width:3.85%"></span><span class="t3" style="width:15.38%"></span><span class="t4" style="width:3.85%"></span><span class="t5" style="width:11.54%"></span></span>
-          <p class="evidence-row-body">Feedback that explains the error and the next step improves retention. Feedback that only marks an answer right or wrong does less. Nicol's principles give criteria for rubrics, self-assessment and peer review. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Feedback that explains the answer helps learners more than feedback that only marks an answer right or wrong <span class="cite-pill">[Assessment-10] [T1]</span>. Nicol's principles give criteria for rubrics, self-assessment and peer review. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Multimedia Learning Principles</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 71% at T1, 5% at T2, 10% at T3, 5% at T4, 10% at T5" data-tiers="15,1,2,1,2" style="width:80.77%"><span class="t1" style="width:71.43%"></span><span class="t2" style="width:4.76%"></span><span class="t3" style="width:9.52%"></span><span class="t4" style="width:4.76%"></span><span class="t5" style="width:9.52%"></span></span>
-          <p class="evidence-row-body">Mayer's principles (coherence, signaling, segmenting, modality, redundancy) tell how to combine words and pictures. Text or decoration that does not teach adds load and reduces learning. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Mayer's principles (coherence, signaling, segmenting, modality, redundancy) tell how to combine words and pictures. Interesting details that do not teach can reduce learning <span class="cite-pill">[Multimedia-22] [T1]</span>. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Cognitive Load Theory &amp; Instructional Sequencing</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 37% at T1, 5% at T2, 0% at T3, 5% at T4, 53% at T5" data-tiers="7,1,0,1,10" style="width:73.08%"><span class="t1" style="width:36.84%"></span><span class="t2" style="width:5.26%"></span><span class="t4" style="width:5.26%"></span><span class="t5" style="width:52.63%"></span></span>
-          <p class="evidence-row-body">Working memory holds only a few new ideas at one time. Cognitive load research shows when a visual cue helps, and when a repeated explanation overloads the learner. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Cognitive load theory starts from the limits of working memory <span class="cite-pill">[CogLoad-5] [T5]</span>. Signals that guide attention to the important parts improve learning <span class="cite-pill">[Multimedia-21] [T1]</span>. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Evaluation Models</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 11% at T1, 0% at T2, 53% at T3, 5% at T4, 32% at T5" data-tiers="2,0,10,1,6" style="width:73.08%"><span class="t1" style="width:10.53%"></span><span class="t3" style="width:52.63%"></span><span class="t4" style="width:5.26%"></span><span class="t5" style="width:31.58%"></span></span>
-          <p class="evidence-row-body">Plan the evaluation while you design the course, not after it. Kirkpatrick's four levels measure reaction, learning, behavior and results. Satisfaction alone does not show learning. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Plan the evaluation while you design the course, not after it. Kirkpatrick's four levels measure reaction, learning, behavior and results. A satisfaction score measures reaction. It does not measure learning. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Online Course Quality Frameworks</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 22% at T1, 0% at T2, 28% at T3, 44% at T4, 6% at T5" data-tiers="4,0,5,8,1" style="width:69.23%"><span class="t1" style="width:22.22%"></span><span class="t3" style="width:27.78%"></span><span class="t4" style="width:44.44%"></span><span class="t5" style="width:5.56%"></span></span>
-          <p class="evidence-row-body">Quality Matters (QM) standards and the Community of Inquiry (CoI) model are the most studied frameworks for online course quality. CoI measures teaching, social and cognitive presence. idstack audits against both. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Quality Matters (QM) gives standards for online course design. The Community of Inquiry (CoI) model measures teaching, social and cognitive presence. Teaching presence has a moderate correlation with learning <span class="cite-pill">[Online-18] [T3]</span>. idstack audits against both. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Accessibility &amp; Universal Design for Learning</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 18% at T1, 0% at T2, 41% at T3, 6% at T4, 35% at T5" data-tiers="3,0,7,1,6" style="width:65.38%"><span class="t1" style="width:17.65%"></span><span class="t3" style="width:41.18%"></span><span class="t4" style="width:5.88%"></span><span class="t5" style="width:35.29%"></span></span>
-          <p class="evidence-row-body">WCAG 2.1 AA is the legal baseline for digital accessibility. Universal Design for Learning (UDL 3.0) plans three pathways (engagement, representation, and action) from the start, so that more learners can succeed. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">WCAG 2.1 AA is the legal baseline for digital accessibility. Universal Design for Learning (UDL 3.0) plans three pathways (engagement, representation, and action) from the start. Its aim is that more learners can succeed. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Learner Analysis &amp; Differentiation</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 44% at T1, 0% at T2, 13% at T3, 25% at T4, 19% at T5" data-tiers="7,0,2,4,3" style="width:61.54%"><span class="t1" style="width:43.75%"></span><span class="t3" style="width:12.5%"></span><span class="t4" style="width:25%"></span><span class="t5" style="width:18.75%"></span></span>
-          <p class="evidence-row-body">Prior knowledge is the strongest predictor of what a learner gains from instruction. Novices need support that slows experienced learners. This is the expertise-reversal effect. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">Prior knowledge strongly predicts what a learner knows after instruction <span class="cite-pill">[Learner-21] [T3]</span>. Support that helps novices can reduce learning for experienced learners. This is the expertise-reversal effect <span class="cite-pill">[CogLoad-21] [T1]</span>. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Instructional Design Models &amp; Frameworks</h3>
@@ -1561,17 +1565,17 @@
         <li class="evidence-row">
           <h3 class="evidence-row-title">Constructive Alignment &amp; Learning Objectives</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 27% at T1, 0% at T2, 7% at T3, 40% at T4, 27% at T5" data-tiers="4,0,1,6,4" style="width:57.69%"><span class="t1" style="width:26.67%"></span><span class="t3" style="width:6.67%"></span><span class="t4" style="width:40%"></span><span class="t5" style="width:26.67%"></span></span>
-          <p class="evidence-row-body">When objectives, activities and assessments do not agree, students learn less. The revised Bloom's taxonomy classifies each objective, so that the assessment can measure the same level. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">In a study, students who saw the assessments as aligned with the objectives reported more effort and used more deep learning strategies <span class="cite-pill">[Alignment-18] [T4]</span>. The revised Bloom's taxonomy classifies each objective, so that the assessment can measure the same level. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Needs Analysis</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 21% at T1, 7% at T2, 71% at T3, 0% at T4, 0% at T5" data-tiers="3,1,10,0,0" style="width:53.85%"><span class="t1" style="width:21.43%"></span><span class="t2" style="width:7.14%"></span><span class="t3" style="width:71.43%"></span></span>
-          <p class="evidence-row-body">A needs analysis examines three levels (organization, task and learner) before anyone writes content. It keeps the course on the skill gap, and it shows when training is not the answer. <span class="evidence-row-tiers">T1–T3</span></p>
+          <p class="evidence-row-body">A needs analysis examines three levels (organization, task and learner) before anyone writes content. It keeps the course on the skill gap, and it can show when training is not the answer. In a study, an electronic job aid alone gave better task performance than training alone <span class="cite-pill">[Needs-20] [T2]</span>. <span class="evidence-row-tiers">T1–T3</span></p>
         </li>
         <li class="evidence-row">
           <h3 class="evidence-row-title">Rapid Prototyping &amp; Design-Based Research</h3>
           <span class="tier-mix" role="img" aria-label="Tier mix: 8% at T1, 8% at T2, 33% at T3, 17% at T4, 33% at T5" data-tiers="1,1,4,2,4" style="width:46.15%"><span class="t1" style="width:8.33%"></span><span class="t2" style="width:8.33%"></span><span class="t3" style="width:33.33%"></span><span class="t4" style="width:16.67%"></span><span class="t5" style="width:33.33%"></span></span>
-          <p class="evidence-row-body">A pilot with real learners finds usability and content problems early. Design-based research gives the revisions a method. <span class="evidence-row-tiers">T1–T5</span></p>
+          <p class="evidence-row-body">In an experiment, courseware revised after tryouts with learners gave higher posttest scores than the original version <span class="cite-pill">[Prototype-20] [T1]</span>. Design-based research gives the revisions a method. <span class="evidence-row-tiers">T1–T5</span></p>
         </li>
       </ol>
 

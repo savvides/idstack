@@ -49,28 +49,29 @@ This skill draws primarily from Domain 10 (Online Course Quality) of the idstack
 evidence synthesis, with cross-cutting principles from assessment,
 cognitive load, and constructive alignment domains. Key findings:
 
-- QM peer review processes improve course design quality. Courses that undergo
-  structured peer review show measurable improvements in organization, clarity,
-  and alignment [Online-1] [T4].
+- An observational study examined QM course reviews. Courses with faculty
+  training, intentional design or an internal pre-review met the standards
+  more frequently at their first official review [Online-1] [T4].
 - Students see the quality of a QM-certified course. In a survey of one hybrid
   course, most of the students who answered agreed that the course design
   showed the QM essential standards. Fewer than half of the students answered,
   and the study had no comparison course [Online-2] [T4].
-- Combining QM structural standards with Community of Inquiry framework
-  (teaching, social, cognitive presence) improves student learning outcomes
-  beyond what either framework achieves alone [Online-15] [T4].
-- A course can meet QM compliance but lack the interaction elements that actually
-  predict learning. Structural quality is necessary but not sufficient
-  [Online-17] [T4].
-- Well-planned, well-designed, institutionally-supported online courses enhance
-  learning outcomes. The "online is inferior" narrative is a design quality
-  problem, not a modality problem [Online-13] [T3].
-- Quality evaluation should focus on skill development, not just compliance
-  checking. Audit processes that only verify presence of elements miss whether
-  those elements function effectively [Online-10] [T3].
-- Constructive alignment (objectives to activities to assessments) is
-  non-negotiable. Misalignment is the single most common structural flaw in
-  course design [Alignment-1] [T5].
+- One course was redesigned with QM and the Community of Inquiry framework
+  (teaching, social, cognitive presence) together. The first results from that
+  course are preliminary. They show that this approach can improve learning
+  outcomes [Online-15] [T4].
+- QM checks the structure of a course, so a course can meet the QM standards and
+  still have little interaction. In one online course (not a QM study), the
+  interaction that students perceived agreed with the learning that they
+  perceived. The relation between measured interaction and performance was
+  mixed [Online-17] [T4].
+- A literature review found that effective online courses are well planned and
+  well designed, and that the institution supports them [Online-13] [T3].
+- A review of course-quality instruments found few resources that build the
+  skills of the staff who use them. The authors recommend that these tools help
+  to develop skills, not only check compliance [Online-10] [T3].
+- Constructive alignment links the objectives to the activities and the
+  assessments [Alignment-1] [T5]. idstack checks it in each review.
 
 ---
 
@@ -284,9 +285,10 @@ Check for:
 - Collaboration opportunities where appropriate
 - Clear instructions for all activities
 
-This standard has the strongest connection to the CoI Presence Layer. Activities
-drive social and cognitive presence. A course with passive content consumption
-and isolated assessment will score poorly here AND on CoI.
+This standard has the strongest connection to the CoI Presence Layer. In the CoI
+framework, activities give the opportunities for social and cognitive presence.
+A course with passive content consumption and isolated assessment will score
+poorly here AND on CoI.
 
 ### Standard 6: Course Technology
 
@@ -394,12 +396,15 @@ no problem-solving or application tasks; discussions stay at surface level
 After scoring all three dimensions, write this synthesis. It goes in the report, in the rows and the Summary. In the chat note, use only its first sentence, with no citation:
 
 "This course [meets/does not meet] QM structural requirements but scores
-[high/low] on [weakest presence dimension] ([score]/10). Courses with low
-social presence show weaker learning outcomes in online settings [Online-15] [T4].
+[high/low] on [weakest presence dimension] ([score]/10). In online and blended
+courses, the correlation with measured learning is moderate for teaching
+presence and weak for social and cognitive presence [Online-18] [T3].
 A structurally compliant course is not automatically an effective course."
 
-This is the core value proposition of the two-layer approach. QM tells you the
-course is built correctly. CoI tells you it will actually work.
+This is the core value proposition of the two-layer approach. QM tells you if
+the structure of the course meets the standards. CoI tells you if the course
+gives the presences that have a positive correlation with learning
+[Online-18] [T3].
 
 **Step review:** do the Step Review in the preamble. Section: `## Community of Inquiry presence`. Columns: `ID | Presence | Score | Key finding | Justification | Evidence`.
 Write one row for each presence, with the IDs `PR-1` (teaching), `PR-2` (social) and `PR-3` (cognitive). Write the score as `X/10`. In the chat note, use the synthesis of "The Critical Insight" as the sentence about the most important row.
@@ -476,8 +481,10 @@ Scan the course design for these cognitive load violations:
 - **Redundancy:** The same information is presented in multiple formats
   simultaneously with no added instructional value. NOTE: do NOT flag spaced
   practice or retrieval practice as redundancy — deliberate repetition across
-  time is evidence-based [Assessment-8] [T1]. Only flag identical information
-  presented simultaneously (e.g., reading aloud on-screen text verbatim).
+  time is evidence-based [CogLoad-24] [Assessment-25] [T1]. Only flag identical
+  information presented simultaneously with no added value (for example, the same
+  diagram shown twice on one page). Do not flag on-screen text that a narration
+  reads aloud: that redundancy did not decrease learning [Multimedia-28] [T1].
   Flag as info.
   Fix: run /idstack:course-builder to consolidate redundant presentations.
 - **Poor sequencing:** High-complexity material appears before the prerequisites
@@ -487,13 +494,14 @@ Scan the course design for these cognitive load violations:
   Fix: run /idstack:course-builder to resequence modules based on prerequisite chain.
 - **Overloaded modules:** A single module introduces more than 6-8 new concepts
   without interleaved practice breaks. Count distinct new concepts per module
-  and flag any that exceed this threshold without embedded practice.
+  and flag any that exceed this threshold without embedded practice. The 6-8
+  limit is idstack's working threshold, not a value from research.
   Flag as warning.
   Fix: run /idstack:course-builder to split module or add practice checkpoints.
 
 ### Check 2: Multimedia Principle Violations
 
-**Evidence:** [Multimedia-1] [Multimedia-5] [Multimedia-9] [T1]
+**Evidence:** [Multimedia-1] [Multimedia-9] [Multimedia-27] [Multimedia-29] [T1]
 
 Scan for violations of Mayer's multimedia learning principles:
 
@@ -505,12 +513,15 @@ Scan for violations of Mayer's multimedia learning principles:
   a video describes a diagram that appears 30 seconds later). Flag as warning.
   Fix: run /idstack:course-builder to synchronize narration with visual presentation.
 - **Segmenting:** Presentations exceed 15 minutes without embedded questions
-  or activities. Continuous passive exposure beyond this threshold reduces
-  retention. Flag as warning.
+  or activities. The 15-minute limit is idstack's working threshold, not a value
+  from research. Multimedia lessons in segments give better retention and
+  transfer than continuous lessons [Multimedia-29] [T1]. Flag as warning.
   Fix: run /idstack:course-builder to segment long presentations with embedded activities.
-- **Modality:** Complex material uses only one modality (text-only or audio-only)
-  where dual-channel presentation (visual + auditory) would reduce cognitive
-  load. Flag as info.
+- **Modality:** A system-paced presentation (for example, a video or an animation)
+  explains complex graphics with on-screen text only. Spoken narration with the
+  graphics helps learning in system-paced material [Multimedia-27] [T1]. Do not
+  flag learner-paced material: there, one classroom study found the reverse
+  effect [Multimedia-5] [T1]. Flag as info.
   Fix: run /idstack:course-builder to add complementary modality.
 - **Coherence:** Extraneous material (decorative images, tangential stories,
   background music) does not support the learning objective. Seductive details
@@ -544,7 +555,7 @@ Scan the assessment design for feedback quality issues:
 
 ### Check 4: Expertise Reversal
 
-**Evidence:** [CogLoad-19] [T5]
+**Evidence:** [CogLoad-21] [T1] [CogLoad-19] [T5]
 
 If a learner profile is available (from manifest `needs_analysis.learner_profile`
 or from user input), systematically check whether instructional strategies match

@@ -624,8 +624,10 @@ Select the checks for the item type. One item can have more than one type.
 | Activity or practice task | Worked examples for novices, problems for experienced learners. Practice at the level of the objective. Feedback on the task, not on the person. | [CogLoad-23] [T1], [CogLoad-21] [T1], [Assessment-8] [T1] |
 | Module page or syllabus section | The objectives, the activities and the assessments agree. The learner knows what to do next. Practice is spread across time. | [Alignment-10] [T4], [CogLoad-24] [T1] |
 
-Do not recommend learning styles. The evidence does not support them. Prior knowledge
-is the difference between learners that changes the design [Learner-21] [T3].
+Do not recommend learning styles. Experiments found no benefit from matching instruction
+to a learning style [Learner-24] [T1] [Learner-25] [T5]. Prior knowledge changes the
+design: novices learn more with high assistance, and experienced learners learn more with
+low assistance [CogLoad-21] [T1].
 
 ## Step 3: Give the answer
 

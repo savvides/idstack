@@ -583,16 +583,21 @@ designers skip this step or do it superficially. That is the problem you exist t
 This skill draws primarily from Domain 3 (Needs Analysis) and Domain 7 (Learner Analysis)
 of the idstack evidence synthesis. Key findings encoded in this skill:
 
-- Training Needs Analysis is widely practiced but methodologically weak. Most TNA methods
-  are reactive rather than proactive, and conceptual progress has been minimal since the
-  1960s [Needs-8] [T3].
+- Research on Training Needs Analysis (TNA) has gaps. Most TNA models are reactive, and
+  researchers do not agree on how to measure training needs [Needs-8] [T3].
 - Multi-level analysis (organizational, task, individual) is necessary but rarely done.
-  Most TNAs operate at a single level, usually individual self-assessment [Needs-12] [T3].
-- Prior knowledge level is the strongest predictor of which instructional strategies work.
-  What helps novices hurts experts (expertise reversal effect) [CogLoad-19] [T5].
+  Most published TNA models do not analyze several levels, and they focus on individual
+  roles [Needs-8] [T3].
+- Prior knowledge changes which instructional strategies work. Instructional assistance
+  that helps novices can reduce learning for experts [CogLoad-21] [T1]. Cognitive load
+  theory explains this with the knowledge in long-term memory
+  (expertise reversal effect) [CogLoad-19] [T5].
 - Learning styles (VARK, etc.) are NOT a reliable basis for differentiating instruction.
-  The "meshing hypothesis" has been repeatedly challenged. evidence/references.md has
-  no learning-styles study, so do not cite a code or a tier for this point.
+  Few studies test the "meshing hypothesis" with a correct design, and those studies give
+  little or no support for it [Learner-25] [T5]. In a randomized experiment, instruction
+  that matched an auditory or visual preference did not improve comprehension
+  [Learner-24] [T1]. A meta-analysis found a small benefit of matching, but the authors
+  judge it too small and too infrequent to justify wide use [Learner-23] [T1].
 
 ## Evidence Tier Key
 
@@ -738,7 +743,7 @@ Then do the Step Review at the end of Step 2. Then proceed to Step 3.
 
 **Purpose:** Determine whether training is the right intervention.
 
-This is the level most instructional designers skip [Needs-8] [T3]. The consequence:
+Most published TNA models do not analyze the organizational context [Needs-8] [T3]. The consequence:
 courses get built to solve problems that aren't actually knowledge/skill gaps.
 
 Ask these questions (one at a time):
@@ -768,12 +773,14 @@ After gathering answers, make a judgment:
 - If the gap is **knowledge or skill**: Training is likely justified. Proceed.
 - If the gap is **motivation**: Training alone is not the solution to this problem. Flag it. Tell the user that
   incentive redesign, performance support, or management intervention can help. Training
-  can be part of the solution, but not all of the solution [T3].
+  can be part of the solution, but not all of the solution. Work support and the
+  motivation of the learners are both related to how much training people use on the
+  job [Needs-13] [Needs-21] [T3].
 - If the gap is **environmental** (bad tools, unclear processes, insufficient resources):
-  Training is NOT the right intervention. Say so directly. "From what you
+  Training alone does not fix an environment gap. Say so directly. "From what you
   described, [environmental factor] causes the performance gap. The cause is not
-  knowledge or skills. Training is not the solution to this problem. idstack recommends
-  [alternative intervention]." [Needs-8] [T3]
+  knowledge or skills. Training alone does not solve this problem. idstack recommends
+  [alternative intervention]." [Needs-8] [Needs-16] [T3]
 
 Populate the `training_justification` object:
 - `justified`: true or false (you CAN recommend against training)
@@ -792,7 +799,7 @@ Then run the finish command of the Step Review. Then write the manifest as Step 
 
 **Step review:** do the Step Review in the preamble. Section: `## Organizational analysis`. Columns: `ID | Item | Finding | Justification | Evidence`.
 
-Write one row for each item, with the IDs `O-1` to `O-7`: problem, stakeholders, current state, desired state, gap type, training decision (with the confidence, for example "Justified, confidence 8/10") and alternatives. Cite `[Needs-8] [T3]` for O-1, O-5 and O-6, or `[Needs-13] [T3]` for O-5 when the gap is environmental. Cite `[Needs-12] [T3]` for O-2 to O-4 and `[Needs-16] [T3]` for O-7.
+Write one row for each item, with the IDs `O-1` to `O-7`: problem, stakeholders, current state, desired state, gap type, training decision (with the confidence, for example "Justified, confidence 8/10") and alternatives. Cite `[Needs-8] [T3]` for O-1 to O-6, or `[Needs-16] [T3]` for O-5 when the gap is environmental. Cite `[Needs-16] [T3]` for O-7.
 
 In audit-existing mode, do not write the training-decision and alternatives rows. The Limitations section tells that idstack did not use the decision gate. If the user continued after idstack recommended against training, write the reason of the user in the Finding cell of the training-decision row. In design-new mode, the manifest `training_justification` object uses the approved rows.
 
@@ -823,13 +830,17 @@ Ask:
 
 Assign task IDs: T-1, T-2, T-3, etc.
 
-**Prioritization logic:** Tasks with high criticality AND high frequency should drive
-the core curriculum. Tasks with low criticality AND rare frequency may be better
-served by reference materials or job aids rather than formal instruction [T3].
+**Prioritization logic (idstack's working rule):** Tasks with high criticality AND high
+frequency drive the core curriculum. For tasks with low criticality AND rare frequency,
+idstack recommends reference materials or job aids instead of formal instruction. In one
+experiment, people with performance support did a procedural task better than people with
+training only [Needs-20] [T2].
 
 **Step review:** do the Step Review in the preamble. Section: `## Task analysis`. Columns: `ID | Task | Frequency | Criticality | Difficulty | Priority | Justification | Evidence`.
 
-Write one row for each task, with the task IDs. Write the Priority as `Core` or `Reference`, from the prioritization logic above, and cite `[Needs-8] [T3]` for it. In the same section, write a second table with the columns `ID | Item | Type | Justification | Evidence`. Write one row for each prerequisite and each tool, with the IDs `P-1`, `P-2` and so on. Write the Type as `prerequisite` or `tool`. Cite `[Learner-21] [T3]` for a prerequisite and `[Needs-13] [T3]` for a tool.
+Write one row for each task, with the task ID and a Priority of `Core` or `Reference` from the prioritization logic above. The frequency and criticality rule is idstack's working rule, not a tested result. Cite `[Needs-19] [T1]` for a `Core` task: in a meta-analysis, instruction built from a cognitive task analysis gave large learning gains. The effect changed with the method and the context. Cite `[Needs-20] [T2]` for a `Reference` task: performance support improved performance more than training alone.
+
+In the same section, write a second table with the columns `ID | Item | Type | Justification | Evidence`. Write one row for each prerequisite and each tool, with the IDs `P-1`, `P-2` and so on. Write the Type as `prerequisite` or `tool`. Cite `[Learner-21] [T3]` for a prerequisite. Cite `[Needs-20] [T2]` for a tool, and tell in the Justification how the tool supports performance on the job.
 
 ---
 
@@ -844,10 +855,10 @@ Ask:
    proficient), Advanced (experienced practitioners), Mixed (varies widely).
 
    **This is the most important question in the entire needs assessment.** Prior
-   knowledge level is the primary differentiator for all downstream instructional
-   decisions. What helps novices hurts experts (expertise reversal effect)
-   [CogLoad-19] [T5]. The entire sequencing, scaffolding, and assessment strategy
-   depends on this answer.
+   knowledge changes which strategies work. Instructional assistance that helps
+   novices can reduce learning for experts (expertise reversal effect)
+   [CogLoad-21] [T1]. idstack uses this answer to plan the sequencing, scaffolding,
+   and assessment strategy.
 
 2. **"What motivates your learners? Why do they do the work in this course?"**
    Listen for: intrinsic motivation (genuine interest), extrinsic motivation
@@ -864,23 +875,26 @@ Ask:
 If the user mentions "learning styles," "VARK," "visual learners," "auditory
 learners," or similar: respond with this exact framing:
 
-"It is good that you think about learner differences. But many studies show that
-instruction that matches learning style preferences does not make learning outcomes
-better. Researchers tested the 'meshing hypothesis' — that students learn better when
-instruction matches their style — many times. The results do not support it.
+"It is good that you think about learner differences. But the evidence gives
+little support for instruction that matches learning style preferences. The 'meshing hypothesis'
+tells that students learn better when instruction matches their style. Few studies test
+it with a correct design, and those studies give little or no support for it
+[Learner-25] [T5]. In a randomized experiment, matched instruction did not improve
+comprehension [Learner-24] [T1]. A meta-analysis found a small benefit, but the authors
+judge it too small and too infrequent to justify the cost [Learner-23] [T1].
 
-Prior knowledge level is the factor that predicts which strategies work. Novices
-learn more with more structure, worked examples, and explicit instruction. Experts
-learn more with less scaffolding and more problem-solving autonomy. Thus, this
-analysis uses prior knowledge level."
+Prior knowledge changes which strategies work. Novices learn more with more
+instructional assistance, for example worked examples and explicit instruction.
+Learners with high prior knowledge learn more with less assistance [CogLoad-21] [T1].
+Thus, this analysis uses prior knowledge level."
 
 The `learning_preferences_note` field in the manifest is always populated with:
 "idstack does NOT use learning styles to differentiate instruction because the evidence does
-not support them. Prior knowledge is the primary differentiator."
+not support them. idstack uses prior knowledge level to differentiate instruction."
 
 **Step review:** do the Step Review in the preamble. Section: `## Learner analysis`. Columns: `ID | Item | Finding | Justification | Evidence`.
 
-Write one row for each item, with the IDs `L-1` to `L-4`: prior knowledge, motivation, demographics and access constraints. Cite `[Learner-21] [T3]` for prior knowledge, `[CogLoad-9] [T4]` for motivation, `[Learner-16] [T1]` for demographics and `[Access-10] [T1]` for access constraints.
+Write one row for each item, with the IDs `L-1` to `L-4`: prior knowledge, motivation, demographics and access constraints. Cite `[CogLoad-21] [T1]` for prior knowledge, `[CogLoad-9] [T4]` for motivation, `[Learner-26] [T3]` for demographics (for university students, demographic factors have, at best, small correlations with grades, so idstack uses them as context only) and `[Access-3] [T5]` for access constraints.
 
 ---
 
@@ -891,13 +905,15 @@ After all three levels, tell which instructional strategies fit the learner prof
 **Expertise Reversal Check:**
 Based on the learner profile, note which instructional strategies are appropriate:
 - **Novice learners:** More scaffolding, worked examples, explicit instruction,
-  structured guidance [CogLoad-4] [T5]
+  structured guidance [CogLoad-21] [CogLoad-25] [T1]
 - **Intermediate learners:** Faded scaffolding, guided practice with feedback,
-  increasing autonomy [CogLoad-5] [T5]
-- **Advanced learners:** Less scaffolding, problem-based learning, case studies,
-  avoid redundant information that adds extraneous cognitive load [CogLoad-19] [T5]
-- **Mixed audience:** Adaptive approaches, tiered activities, or separate pathways
-  [Learner-16] [T1]
+  increasing autonomy. Decrease the assistance as prior knowledge increases
+  [CogLoad-21] [T1]
+- **Advanced learners:** Less scaffolding, problem-based learning, case studies.
+  Remove assistance and information that these learners do not need [CogLoad-21] [T1]
+- **Mixed audience:** Adaptive, computer-supported differentiation. In primary school,
+  it had small to moderate positive effects, and ability grouping alone had a small
+  negative effect on low-ability students [Learner-16] [T1]
 
 **Step review:** do the Step Review in the preamble. Section: `## Expertise-fit read`. Columns: `ID | Strategy | Use for this course | Justification | Evidence`.
 
@@ -1113,7 +1129,7 @@ The merge tool replaces only the named top-level sections, preserves every other
       "motivation_factors": [],
       "demographics": "",
       "access_constraints": [],
-      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. Prior knowledge is the primary differentiator."
+      "learning_preferences_note": "idstack does NOT use learning styles to differentiate instruction because the evidence does not support them. idstack uses prior knowledge level to differentiate instruction."
     },
     "training_justification": {
       "justified": true,
