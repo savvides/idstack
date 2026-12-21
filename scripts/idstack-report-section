@@ -52,9 +52,13 @@ Runs on Python 3.9.
 """
 
 import argparse
+import datetime
+import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 
 # Windows: a native python3 reads and writes a pipe in the ANSI code page, which breaks non-ASCII text (#136).
 for _stream in (sys.stdin, sys.stdout):
@@ -276,8 +280,6 @@ def trim(section_lines):
 
 
 def write_atomic(path, text):
-    import stat
-    import tempfile
     # Rename onto the real file, so a symlinked report stays a link.
     path = os.path.realpath(path)
     tmp = None
@@ -287,7 +289,7 @@ def write_atomic(path, text):
             handle.write(text)
         # mkstemp makes the file 0600. Keep the mode of the report, or use the umask.
         if os.path.exists(path):
-            os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode))
+            shutil.copymode(path, tmp)
         else:
             umask = os.umask(0)
             os.umask(umask)
@@ -340,7 +342,6 @@ def cmd_append(report, draft, refs):
 # ---------------------------------------------------------------------------
 
 def project_name():
-    import json
     try:
         with open(os.path.join('.idstack', 'project.json'), encoding='utf-8') as handle:
             data = json.load(handle)
@@ -380,7 +381,6 @@ def cmd_init(args):
             version = handle.read().strip()
     except OSError:
         version = 'unknown'
-    import datetime
     today = datetime.date.today()
     meta = ['idstack', '`/idstack:%s`' % args.skill, project,
             '%d %s %d' % (today.day, today.strftime('%B'), today.year),

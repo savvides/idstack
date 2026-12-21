@@ -350,6 +350,15 @@ class ReportSectionTest(unittest.TestCase):
                                           'You should consider this task.'),
                             'writing standard: word: "should"')
 
+    def test_writing_standard_problem_keeps_its_line_after_a_clock_time(self):
+        # The old subprocess parse matched the last ":<digits>: " on the line, so "10:30:" moved the problem to line 30.
+        text = TASKS + '\nThe lab opens at 10:30: bring a coat; it is cold.\n'
+        line = text.split('\n').index('The lab opens at 10:30: bring a coat; it is cold.') + 1
+        result = self.check(text)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('%s:%d: writing standard: ' % (DRAFT, line), result.stdout)
+        self.assertNotIn(':30: writing standard', result.stdout)
+
     def test_check_refuses_a_heading_that_repeats(self):
         # append once added the first section and replaced it with the second,
         # so the rows of the first were lost.
