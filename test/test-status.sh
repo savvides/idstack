@@ -104,6 +104,11 @@ cat > .idstack/learnings.jsonl <<'JSON'
 JSON
 check "learnings are counted" \
   "$STATUS | grep -q 'Learnings: 2 entries'"
+cp .idstack/learnings.jsonl "$WORK/learnings.ok"
+printf '{"insight":"caf\351"}\n' >> .idstack/learnings.jsonl
+check "a learnings line that is not UTF-8 does not stop the dashboard" \
+  "$STATUS | grep -q 'Learnings: 3 entries' && $STATUS | grep -q 'Recommended next:'"
+cp "$WORK/learnings.ok" .idstack/learnings.jsonl
 
 mkdir -p .idstack/exports/test-course-123
 touch .idstack/exports/test-course-123/index.md

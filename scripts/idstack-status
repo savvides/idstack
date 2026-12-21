@@ -116,7 +116,7 @@ def load_manifest(path):
 
 
 def load_timeline(path):
-    with open(path, encoding='utf-8') as f:
+    with open(path, encoding='utf-8', errors='replace') as f:
         lines = f.readlines()
     events = []
     for line in lines:
@@ -157,7 +157,7 @@ def read_learnings(path):
     if not os.path.isfile(path):
         return None, []
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding='utf-8', errors='replace') as f:
             raw = f.read()
     except OSError:
         return 0, []
