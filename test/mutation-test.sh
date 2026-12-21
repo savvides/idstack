@@ -629,7 +629,7 @@ expect_fail "course-audit button hidden on a course root" "$WORK/r/test/test-ext
 # 50 of an 80-assignment course without saying so.
 fresh
 mutate extension/background/canvas-crawler.js <<'PY'
-old = "assignmentsUrl = next ? next[1] : null;"
+old = "assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;"
 new = "assignmentsUrl = null;"
 PY
 expect_fail "canvas crawler ignores Link rel=next" node "$WORK/r/test/test-crawler.mjs"
@@ -644,8 +644,8 @@ p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 for old, new in [
     ("  for (let page = 1; assignmentsUrl; page++) {\n",
      "  try {\n  for (let page = 1; assignmentsUrl; page++) {\n"),
-    ("    assignmentsUrl = next ? next[1] : null;\n  }\n",
-     "    assignmentsUrl = next ? next[1] : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
+    ("    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n",
+     "    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;\n  }\n  } catch (e) {\n    console.warn('Could not fetch assignments list:', e);\n  }\n"),
 ]:
     assert s.count(old) == 1, 'anchor not unique: %d' % s.count(old)
     s = s.replace(old, new, 1)
@@ -828,18 +828,18 @@ expect_fail "service worker trusts content-script senders" "$WORK/r/test/test-ex
 
 # 28b. the course origin may carry a path or query again -> test-extension must fail.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = "target.origin !== origin || "
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    parsed.origin !== origin ||\n    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
+new = "    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
 PY
 expect_fail "course origin smuggles a path" "$WORK/r/test/test-extension.sh"
 
 # 28c. the course id may carry a path again -> test-extension must fail. fetch
 # normalizes '../' segments, so '../../users/self' is any credentialed GET on the host.
 fresh
-mutate extension/background/service-worker.js <<'PY'
-old = " || !/^\\d+$/.test(courseId)"
-new = ""
+mutate extension/background/canvas-crawler.js <<'PY'
+old = "    typeof courseId !== 'string' ||\n    !/^\\d+$/.test(courseId)"
+new = "    typeof courseId !== 'string'"
 PY
 expect_fail "course id smuggles a path" "$WORK/r/test/test-extension.sh"
 

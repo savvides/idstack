@@ -16,14 +16,52 @@ export function stripHtml(html) {
 // 10 pages of 50 bounds the crawl at 500 assignments.
 const MAX_ASSIGNMENT_PAGES = 10;
 
+function validateCanvasOrigin(origin, courseId) {
+  let parsed = null;
+  if (typeof origin === 'string') {
+    try { parsed = new URL(origin); } catch { /* invalid URL */ }
+  }
+  if (
+    !parsed ||
+    parsed.protocol !== 'https:' ||
+    parsed.origin !== origin ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    typeof courseId !== 'string' ||
+    !/^\d+$/.test(courseId)
+  ) {
+    throw new Error('The Canvas course URL is not correct.');
+  }
+}
+
+function validateNextAssignmentsUrl(rawNext, origin, courseId) {
+  let parsed = null;
+  if (typeof rawNext === 'string') {
+    try { parsed = new URL(rawNext); } catch { /* invalid URL */ }
+  }
+  const expectedPath = `/api/v1/courses/${courseId}/assignments`;
+  if (
+    !parsed ||
+    parsed.protocol !== 'https:' ||
+    parsed.origin !== origin ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.pathname !== expectedPath
+  ) {
+    throw new Error('The Canvas next-page URL is not in this course.');
+  }
+  return parsed.href;
+}
+
 export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
   if (!origin || !courseId) {
     throw new Error('A course audit must have a Canvas origin and a courseId.');
   }
+  validateCanvasOrigin(origin, courseId);
 
   // 1. Fetch Course details & syllabus
   const courseUrl = `${origin}/api/v1/courses/${courseId}?include[]=syllabus_body`;
-  const courseRes = await fetchImpl(courseUrl, { credentials: 'include' });
+  const courseRes = await fetchImpl(courseUrl, { credentials: 'include', redirect: 'error' });
   if (!courseRes.ok) {
     throw new Error(`idstack cannot get the Canvas course information (${courseRes.status}).`);
   }
@@ -38,7 +76,7 @@ export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
     if (page > MAX_ASSIGNMENT_PAGES) {
       throw new Error(`This course has more than ${assignments.length} assignments. The full-course audit cannot read that many. Audit the assignment pages one at a time.`);
     }
-    const assignRes = await fetchImpl(assignmentsUrl, { credentials: 'include' });
+    const assignRes = await fetchImpl(assignmentsUrl, { credentials: 'include', redirect: 'error' });
     if (!assignRes.ok) {
       throw new Error(`idstack cannot get the Canvas assignments (${assignRes.status}).`);
     }
@@ -50,7 +88,7 @@ export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
       dueAt: a.due_at || null
     })));
     const next = /<([^>]+)>;\s*rel="next"/.exec(assignRes.headers.get('Link') || '');
-    assignmentsUrl = next ? next[1] : null;
+    assignmentsUrl = next ? validateNextAssignmentsUrl(next[1], origin, courseId) : null;
   }
 
   return {
