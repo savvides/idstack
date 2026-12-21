@@ -296,7 +296,8 @@ class CanvasDiff(unittest.TestCase):
             elif isinstance(node, ast.Attribute) and node.attr in ('__import__', 'import_module'):
                 self.fail('%s in the script' % node.attr)
         self.assertEqual(names, {'datetime', 'glob', 'difflib', 'hashlib', 'json', 'os', 're', 'shutil',
-                                 'subprocess', 'sys', 'tempfile', 'urllib.parse'})
+                                 'subprocess', 'sys', 'tempfile', 'urllib.parse',
+                                 'canvas_settings'})  # the lib imports no network module either
 
     # --- refusals ---------------------------------------------------------------
 

@@ -15,6 +15,8 @@
 
 ### Changed
 
+- **The Canvas API steps no longer run `.idstack/canvas.env` as a shell script (#260).** `/idstack:course-import` and `/idstack:course-export` call `scripts/idstack-canvas-api`, which reads the file as text. A course folder from another person can no longer run commands through that file. The token still goes to curl only on stdin. `setup` removes a token that has a space, a quotation mark or a shell character, and prints `CANVAS_TOKEN_BAD`. `scripts/idstack-canvas-diff` uses the same reader, so the two tools refuse the same tokens.
+- **The buttons, the email field and the frameworks switch on idstack.org and in the Chrome extension have darker borders (#255).** The borders have a contrast of 3:1 or more (WCAG 1.4.11). Before, the contrast was approximately 1.6:1.
 - **A meta-analysis of correlations is T3, not T1.** T1 is an RCT, or a meta-analysis of intervention studies with learning outcome measures. A meta-analysis that pools correlations or test data shows an association, not that a design change causes learning. Each tier table in the skills, the docs and the extension has this rule. [Assessment-4], [Assessment-23], [Needs-13], [Learner-21], [Evaluation-23], [Evaluation-24] and [Online-18] move from T1 to T3, and each citation of them changes.
 - **[Access-5] is T5, not T3.** It is an edited book of practice, not a systematic review. **[Multimedia-20] is T1, not T2**, because the students were randomized.
 
@@ -23,6 +25,8 @@
 
 ### Fixed
 
+- **The Chrome extension sends Canvas requests only to the course that it audits (#253).** A redirect or a next-page link to a different host or a different course stops the audit. Before, the extension followed it with the Canvas cookies of the user.
+- **`idstack-report-section check` gives the correct line for a writing-standard problem (#259).** For example, a line with the time `10:30:` moved the problem to line 30. The check now runs in the same process (`scripts/lib/ste_check.py`).
 - **Claims now agree with their cited papers.** An audit compared each claim in the skills, the extension, the README and the landing page with the paper that it cites. Claims that said more than the paper now say only what it shows. Claims with the wrong paper now cite the correct one. A claim that no paper supports is removed, or idstack now calls it a working threshold. Examples: the modality and redundancy rules now give the conditions where they apply, and the advice against learning styles now cites the meta-analyses (#250).
 
 - **`evidence/references.md` agrees with the publishers' records.** Each entry was compared with Crossref or OpenAlex, and a second reviewer checked each difference. Some entries gave "et al." for two authors or left out an author. Others had wrong initials, a wrong title, a wrong year or a short journal name. These entries are correct now. No reference is retracted.

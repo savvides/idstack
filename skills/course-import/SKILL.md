@@ -968,7 +968,11 @@ the correct value and run the command again.
   address."
 - `CANVAS_COURSE_ID_BAD`: "The course ID must be a number. Check the course URL
   in Canvas."
-- `CANVAS_TOKEN_BAD`: "The existing token in `.idstack/canvas.env` was not valid and was cleared. Paste a valid Canvas access token into `.idstack/canvas.env`."
+
+If the command prints `CANVAS_TOKEN_BAD`, the setup is complete: the command
+removed a token that was not valid. Do not ask for the token in the chat. Tell
+the user: "idstack removed the token in `.idstack/canvas.env` because it was
+not valid."
 
 Then tell the user:
 
