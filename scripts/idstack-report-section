@@ -57,7 +57,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -69,9 +68,10 @@ for _stream in (sys.stdin, sys.stdout):
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
 from citations import check_evidence, load_refs  # noqa: E402
+import ste_check  # noqa: E402
 
 REFERENCES = os.path.join(HERE, '..', 'evidence', 'references.md')
-STE_CHECK = os.path.join(HERE, 'idstack-ste-check')
+WORD_LIST = ste_check.DEFAULT_WORD_LIST
 VERSION_FILE = os.path.join(HERE, '..', 'VERSION')
 
 STATUS_LINE = '**Status:** in progress. A section with a draft mark waits for your approval.'
@@ -150,14 +150,15 @@ def tables(section_lines, first_number):
 # ---------------------------------------------------------------------------
 
 def check_table(heading, number, header, rows, refs, problems):
+    finding_rows = []
     if not header or header[0] != 'ID':
         problems.append((number, 'the first column of the table in "%s" must be ID' % heading))
-        return
+        return finding_rows
     cited = header[-2:] == ['Justification', 'Evidence']
     if heading not in FACT_SECTIONS and not cited:
         problems.append((number, 'the last two columns of the table in "%s" must be Justification '
                                  'and Evidence' % heading))
-        return
+        return finding_rows
     findings = header == FINDING_COLUMNS
     seen = set()
     last_rank = -1
@@ -176,10 +177,11 @@ def check_table(heading, number, header, rows, refs, problems):
         elif row_id in seen:
             problems.append((row_number, 'the ID "%s" is in the table two times' % row_id))
         seen.add(row_id)
+        tier = None
         if cited:
             if not row[-2].strip(' -'):
                 problems.append((row_number, 'the row "%s" has no justification' % row_id))
-            evidence_problems, _ = check_evidence(row[-1], refs)
+            evidence_problems, tier = check_evidence(row[-1], refs)
             for message in evidence_problems:
                 problems.append((row_number, 'row "%s": %s If you cannot cite the row, put the '
                                              'text in Limitations.' % (row_id, message)))
@@ -192,12 +194,15 @@ def check_table(heading, number, header, rows, refs, problems):
                 problems.append((row_number, 'put the critical rows first, then warning, then info'))
             else:
                 last_rank = SEVERITY_RANK[severity]
+            finding_rows.append((row, tier))
+    return finding_rows
 
 
 def check_draft(path, refs):
-    """Return the draft sections. Raise Problems with each problem."""
+    """Return the draft sections as (heading, lines, finding_rows). Raise Problems with each problem."""
     with open(path, encoding='utf-8') as handle:
-        lines = handle.read().split('\n')
+        text = handle.read()
+    lines = text.split('\n')
     problems = []
     for number, line in enumerate(lines, 1):
         if line.startswith('# '):
@@ -215,6 +220,7 @@ def check_draft(path, refs):
         problems.append((1, 'the draft has no "## " section'))
     number = len(head) + 1
     seen = set()
+    checked = []
     for heading, section_lines in sections:
         # append would add the first section and then replace it with the second.
         if heading in seen:
@@ -226,51 +232,44 @@ def check_draft(path, refs):
             problems.append((number, 'the section "%s" has no table' % heading))
         if not any(line.strip() for line in section_lines[1:]):
             problems.append((number, 'the section "%s" is empty' % heading))
+        section_findings = []
         for table_number, header, rows in found:
-            check_table(heading, table_number, header, rows, refs, problems)
+            section_findings.extend(check_table(heading, table_number, header, rows, refs, problems))
+        checked.append((heading, section_lines, section_findings))
         number += len(section_lines)
-    problems.extend(ste_problems(path))
+    problems.extend(ste_problems(text))
     if problems:
         raise Problems(['%s:%d: %s' % (path, n, m) for n, m in sorted(problems, key=lambda p: p[0])])
-    return sections
+    return checked
 
 
-def ste_problems(path):
+def ste_problems(text):
     try:
-        result = subprocess.run([sys.executable, STE_CHECK, '--format', 'markdown', path],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                universal_newlines=True, encoding='utf-8')  # the checker writes UTF-8 (#136)
-    except OSError as exc:
-        raise SystemExit(fail(2, 'cannot run %s: %s' % (STE_CHECK, exc)))
-    if result.returncode == 2:
-        raise SystemExit(fail(2, 'idstack-ste-check did not run: %s' % result.stderr.strip()))
-    found = []
-    for line in result.stdout.splitlines():
-        m = re.match(r'^.*:(\d+): (.*)$', line)
-        if m:
-            found.append((int(m.group(1)), 'writing standard: ' + m.group(2)))
-    return found
+        words = ste_check.load_word_list(WORD_LIST)
+    except ste_check.DataError as exc:
+        raise SystemExit(fail(2, 'idstack-ste-check did not run: %s' % exc))
+    if text.startswith('\ufeff'):
+        text = text[1:]
+    found, _ = ste_check.check_text(text, 'markdown', words)
+    return [(problem.line, 'writing standard: %s: %s' % (problem.rule, problem.message))
+            for problem in found]
 
 
 # ---------------------------------------------------------------------------
 # append
 # ---------------------------------------------------------------------------
 
-def finding_blocks(section_lines, refs):
+def finding_blocks(finding_rows):
     blocks = []
-    for _, header, rows in tables(section_lines, 1):
-        if header != FINDING_COLUMNS:
-            continue
-        for _, row in rows:
-            row_id, severity, saw, recommendation, justification, evidence = row
-            _, tier = check_evidence(evidence, refs)
-            # \| keeps a pipe in a table cell. Outside a table, and in `code`, it shows the backslash.
-            saw, recommendation, justification = (c.replace('\\|', '|') for c in (saw, recommendation, justification))
-            blocks += ['', '### Finding %s' % row_id, '',
-                       '**Severity:** %s · **Evidence tier:** %s' % (severity.strip().lower(), tier), '',
-                       '**What we saw:** %s' % saw, '',
-                       '**Why it matters:** %s %s' % (justification, evidence), '',
-                       '**Recommendation:** %s' % recommendation]
+    for row, tier in finding_rows:
+        row_id, severity, saw, recommendation, justification, evidence = row
+        # \| keeps a pipe in a table cell. Outside a table, and in `code`, it shows the backslash.
+        saw, recommendation, justification = (c.replace('\\|', '|') for c in (saw, recommendation, justification))
+        blocks += ['', '### Finding %s' % row_id, '',
+                   '**Severity:** %s · **Evidence tier:** %s' % (severity.strip().lower(), tier), '',
+                   '**What we saw:** %s' % saw, '',
+                   '**Why it matters:** %s %s' % (justification, evidence), '',
+                   '**Recommendation:** %s' % recommendation]
     return blocks
 
 
@@ -320,8 +319,8 @@ def cmd_append(report, draft, refs):
     if not footer:
         return fail(1, 'the report %s has no footer ("---" line). Run "init" again.' % report)
     messages = []
-    for heading, section_lines in new_sections:
-        section_lines = trim(section_lines) + finding_blocks(section_lines, refs)
+    for heading, section_lines, section_findings in new_sections:
+        section_lines = trim(section_lines) + finding_blocks(section_findings)
         section_lines = [section_lines[0], '', DRAFT_LINE] + section_lines[1:]
         for index, (existing, _) in enumerate(sections):
             if existing == heading:

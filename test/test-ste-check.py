@@ -370,6 +370,26 @@ class SteCheckTest(unittest.TestCase):
     def test_help_exits_0(self):
         self.assertEqual(run_checker(['--help']).returncode, 0)
 
+    def test_lib_import_has_no_stream_side_effects(self):
+        code = (
+            "import sys\n"
+            "class Guard:\n"
+            "    def reconfigure(self, **kw):\n"
+            "        raise AssertionError('reconfigure called on stream')\n"
+            "    def flush(self):\n"
+            "        pass\n"
+            "sys.stdin = Guard()\n"
+            "sys.stdout = Guard()\n"
+            "sys.path.insert(0, %r)\n"
+            "import ste_check\n"
+            "assert hasattr(ste_check, 'load_word_list')\n"
+            "assert hasattr(ste_check, 'check_text')\n"
+        ) % os.path.join(REPO_ROOT, 'scripts', 'lib')
+        proc = subprocess.run([sys.executable, '-c', code],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True, cwd=REPO_ROOT)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -54,63 +54,38 @@ TIMELINE=".idstack/timeline.jsonl"
 LEARNINGS=".idstack/learnings.jsonl"
 MANIFEST=".idstack/project.json"
 
-# Project name
-PROJECT_NAME="unknown"
-if [ -f "$MANIFEST" ]; then
-  PROJECT_NAME=$(python3 -c "
+_SELF="$0"
+command -v cygpath >/dev/null 2>&1 && _SELF=$(cygpath -m "$_SELF")
+
+IDSTACK_SELF="$_SELF" \
+READINESS_ONLY="$READINESS_ONLY" \
+CONTEXT_ONLY="$CONTEXT_ONLY" \
+READY_QUALITY_MIN="$READY_QUALITY_MIN" \
+READY_ACCESS_MIN="$READY_ACCESS_MIN" \
+READY_RED_CRITICAL_MAX="$READY_RED_CRITICAL_MAX" \
+TIMELINE="$TIMELINE" \
+LEARNINGS="$LEARNINGS" \
+MANIFEST="$MANIFEST" \
+python3 -B - <<'PY'
 import json
-try:
-    d = json.load(open('$MANIFEST'))
-    na = d.get('needs_analysis')
-    print(d.get('project_name') or (na.get('project_name') if isinstance(na, dict) else '') or 'unknown')
-except: print('unknown')
-" 2>/dev/null) || PROJECT_NAME="unknown"
-fi
+import os
+import sys
 
-# timeline_summary <dashboard|context> — the one reader of the timeline for
-# the dashboard summary (skills completed, quality trend, next step) and for
-# --context. The readiness table reads the whole timeline separately. PROJECT_NAME travels via the environment,
-# never interpolated into Python source — a course name containing a quote
-# character must not become a SyntaxError that blanks the dashboard.
-timeline_summary() {
-  MODE="$1" PROJECT_NAME="$PROJECT_NAME" python3 - "$TIMELINE" <<'PY'
-import json, sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ['IDSTACK_SELF'])), 'lib'))
+from slugify import manifest_project_name, slug_from_manifest_data
 
-mode = os.environ['MODE']
-lines = open(sys.argv[1]).readlines()
-events = []
-for line in lines:
-    try:
-        e = json.loads(line)
-    except:
-        continue
-    # A line that is not an object ([1], null), or a skill that is not text, is not an event: skip it, do not crash.
-    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
-        events.append(e)
+readiness_only = os.environ['READINESS_ONLY'] == '1'
+context_only = os.environ['CONTEXT_ONLY'] == '1'
+READY_QUALITY_MIN = int(os.environ['READY_QUALITY_MIN'])
+READY_ACCESS_MIN = int(os.environ['READY_ACCESS_MIN'])
+READY_RED_CRITICAL_MAX = int(os.environ['READY_RED_CRITICAL_MAX'])
+timeline_file = os.environ['TIMELINE']
+learnings_file = os.environ['LEARNINGS']
+manifest_file = os.environ['MANIFEST']
 
-if not events:
-    if mode == 'dashboard':
-        print('The timeline has no entries that idstack can read.')
-    sys.exit(0)
+IN_PROGRESS_MARKER = '**Status:** in progress. A section with a draft mark waits for your approval.'
+STOPPED_MARKER = '**Status:** stopped. The skill stopped before the end of the report.'
 
-skills_run = {}
-for e in events:
-    if e.get('event') == 'completed':
-        s = e.get('skill', '?')
-        skills_run[s] = skills_run.get(s, 0) + 1
-completed = set(skills_run.keys())
-
-quality_reviews = [e for e in events if e.get('skill') == 'course-quality-review' and 'score' in e]
-trend = ' -> '.join(str(r['score']) for r in quality_reviews[-5:])
-dims = quality_reviews[-1].get('dimensions') if quality_reviews else None
-if not isinstance(dims, dict):  # "dimensions": null must not blank the dashboard and --context
-    dims = {}
-tp = dims.get('teaching_presence', '?')
-sp = dims.get('social_presence', '?')
-cp = dims.get('cognitive_presence', '?')
-
-# Pipeline progression. course-import is the alternative entry point — it
-# joins the chain before learning-objectives.
 pipeline_order = [
     ('needs-analysis', 'learning-objectives'),
     ('course-import', 'learning-objectives'),
@@ -121,271 +96,344 @@ pipeline_order = [
     ('accessibility-review', 'red-team'),
     ('red-team', 'course-export'),
 ]
-next_skill = None
-for prev, nxt in pipeline_order:
-    if prev in completed and nxt not in completed:
-        next_skill = nxt
-        break
 
-if mode == 'context':
-    if quality_reviews:
-        print('QUALITY_TREND: ' + trend)
-        if dims:
-            print('LAST_PRESENCE: T=%s S=%s C=%s' % (tp, sp, cp))
-    # No f-string here: nesting same-type quotes in a replacement field is a
-    # SyntaxError before Python 3.12, and macOS system python3 is 3.9.
-    print('SKILLS_COMPLETED: ' + ','.join(sorted(completed)))
-    last_completed = [e for e in events if e.get('event') == 'completed']
-    if last_completed:
-        last = last_completed[-1]
-        print('LAST_SKILL: %s at %s' % (last.get('skill', '?'), last.get('ts', '?')))
-    if next_skill:
-        print('SUGGESTED_NEXT: ' + next_skill)
-    sys.exit(0)
-
-print('Project: ' + os.environ.get('PROJECT_NAME', 'unknown'))
-print()
-
-print('Skills completed:')
 pipeline = [
     'needs-analysis', 'learning-objectives', 'assessment-design',
     'course-import', 'course-builder', 'course-quality-review',
     'accessibility-review', 'red-team', 'course-export'
 ]
-for s in pipeline:
-    count = skills_run.get(s, 0)
-    marker = 'x' if count > 0 else ' '
-    suffix = f' ({count}x)' if count > 1 else ''
-    print(f'  [{marker}] /idstack:{s}{suffix}')
-print()
 
-if quality_reviews:
-    print(f'Quality trend: {trend}')
-    if dims:
-        print(f'Last presence scores: Teaching={tp}/10  Social={sp}/10  Cognitive={cp}/10')
-        cd = dims.get('cross_domain')
-        if isinstance(cd, dict) and cd:
-            print('Cross-domain: CogLoad=%s/10  Multimedia=%s/10  Feedback=%s/10' % (
-                cd.get('cognitive_load', '?'), cd.get('multimedia', '?'), cd.get('feedback_quality', '?')))
+
+def load_manifest(path):
+    if not os.path.isfile(path):
+        return False, {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+        return True, data if isinstance(data, dict) else {}
+    except Exception:
+        return True, {}
+
+
+def load_timeline(path):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        lines = f.readlines()
+    events = []
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        # A line that is not an object ([1], null), or a skill that is not text, is not an event: skip it, do not crash.
+        if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+            events.append(e)
+    return events
+
+
+def summarize_events(events):
+    skills_run = {}
+    for e in events:
+        if e.get('event') == 'completed':
+            s = e.get('skill', '?')
+            skills_run[s] = skills_run.get(s, 0) + 1
+    completed = set(skills_run.keys())
+
+    quality_reviews = [e for e in events if e.get('skill') == 'course-quality-review' and 'score' in e]
+    trend = ' -> '.join(str(r['score']) for r in quality_reviews[-5:])
+    dims = quality_reviews[-1].get('dimensions') if quality_reviews else None
+    if not isinstance(dims, dict):  # "dimensions": null must not blank the dashboard and --context
+        dims = {}
+
+    next_skill = None
+    for prev, nxt in pipeline_order:
+        if prev in completed and nxt not in completed:
+            next_skill = nxt
+            break
+
+    return skills_run, completed, quality_reviews, trend, dims, next_skill
+
+
+def read_learnings(path):
+    if not os.path.isfile(path):
+        return None, []
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            raw = f.read()
+    except OSError:
+        return 0, []
+    count = raw.count('\n')
+    records = []
+    if count > 0:
+        for line in raw.splitlines():
+            try:
+                records.append(json.dumps(json.loads(line)))
+            except Exception:
+                pass
+    return count, records[-3:]
+
+
+def report_status_suffix(path):
+    has_stopped = False
+    try:
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                stripped = line.rstrip('\r\n')
+                if stripped == IN_PROGRESS_MARKER:
+                    return ' (in progress)'
+                if stripped == STOPPED_MARKER:
+                    has_stopped = True
+    except OSError:
+        return ''
+    return ' (stopped)' if has_stopped else ''
+
+
+def list_reports(manifest):
+    exports_root = '.idstack/exports'
+    if not os.path.isdir(exports_root):
+        return
+    course_dir = ''
+    slug = slug_from_manifest_data(manifest)
+    if slug and os.path.isdir(os.path.join(exports_root, slug)):
+        course_dir = exports_root + '/' + slug
+    if not course_dir:
+        try:
+            subdirs = [entry.name for entry in os.scandir(exports_root) if entry.is_dir()]
+        except OSError:
+            subdirs = []
+        if len(subdirs) == 1:
+            course_dir = exports_root + '/' + subdirs[0]
+    if not course_dir:
+        return
+
+    try:
+        md_names = sorted(
+            entry.name
+            for entry in os.scandir(course_dir)
+            if entry.is_file() and entry.name.endswith('.md') and not entry.name.startswith('.')
+        )
+    except OSError:
+        md_names = []
+    if not md_names:
+        return
+
+    print()
+    print('Reports (read these files):')
+    if 'index.md' in md_names:
+        print(f'  {course_dir}/index.md  <-- course dashboard, start here')
+    for name in md_names:
+        if name == 'index.md':
+            continue
+        f_path = f'{course_dir}/{name}'
+        suffix = report_status_suffix(f_path)
+        print(f'  {f_path}{suffix}')
+    for pkg in ('course-export.imscc', 'scorm-export.zip'):
+        pkg_path = f'{course_dir}/{pkg}'
+        if os.path.isfile(pkg_path):
+            print(f'  {pkg_path}  <-- LMS package')
+
+
+def print_readiness(completed, manifest, only):
+    # Build readiness table
+    quality_score = manifest.get('quality_review', {}).get('overall_score', 0)
+    quality_reviewed = 'course-quality-review' in completed
+    # A missing, 0 or non-int score fails closed: the timeline can log a completed review when the manifest write failed.
+    quality_known = type(quality_score) is int and quality_score > 0
+    red_team = manifest.get('red_team_audit', {})
+    red_critical = (red_team.get('findings_summary') or {}).get('critical')
+    # A missing or non-int count must fail closed, never pass the gate as 0.
+    red_known = type(red_critical) is int
+    red_reviewed = 'red-team' in completed
+    access = manifest.get('accessibility_review', {})
+    access_score = access.get('score', {}).get('overall', 0)
+    access_reviewed = 'accessibility-review' in completed
+    access_known = type(access_score) is int and access_score > 0
+    # Level-A WCAG violations force NOT-READY regardless of overall score.
+    wcag_violations = access.get('wcag_violations', []) or []
+    level_a_violations = [v for v in wcag_violations if isinstance(v, dict) and v.get('level') == 'A']
+
+    # Per-skill tier: NOT RUN / NEEDS-WORK / READY
+    def quality_tier():
+        if not quality_reviewed:
+            return 'NOT RUN'
+        return 'READY' if quality_known and quality_score >= READY_QUALITY_MIN else 'NEEDS-WORK'
+
+    def red_tier():
+        if not red_reviewed:
+            return 'NOT RUN'
+        return 'READY' if red_known and red_critical <= READY_RED_CRITICAL_MAX else 'NEEDS-WORK'
+
+    def access_tier():
+        if not access_reviewed:
+            return 'NOT RUN'
+        if access_known and access_score >= READY_ACCESS_MIN and not level_a_violations:
+            return 'READY'
+        return 'NEEDS-WORK'
+
+    if only:
+        print()
+    print('─── Course Readiness ───')
+    print()
+    q_status = quality_tier()
+    r_status = red_tier()
+    a_status = access_tier()
+    print(f'  Quality Review:       {q_status:<11} Score: {quality_score}/100  (READY threshold: {READY_QUALITY_MIN})')
+    print(f'  Red Team Audit:       {r_status:<11} Critical: {red_critical if red_known else "none"}  (READY threshold: <= {READY_RED_CRITICAL_MAX})')
+    a_extra = f'  WCAG Level-A violations: {len(level_a_violations)}' if level_a_violations else ''
+    print(f'  Accessibility Review: {a_status:<11} Score: {access_score}/100  (READY threshold: {READY_ACCESS_MIN}{a_extra})')
     print()
 
-if not next_skill and 'needs-analysis' not in completed and 'course-import' not in completed:
-    next_skill = 'needs-analysis'
-if next_skill:
-    print(f'Recommended next: /idstack:{next_skill}')
+    # Overall verdict — strict gate. Any unmet condition produces NOT-READY,
+    # with itemized reasons. Missing reviews produce INCOMPLETE.
+    def verdict():
+        missing = []
+        if not quality_reviewed:
+            missing.append('/idstack:course-quality-review')
+        if not red_reviewed:
+            missing.append('/idstack:red-team')
+        if not access_reviewed:
+            missing.append('/idstack:accessibility-review')
+        if missing:
+            return f"INCOMPLETE (run {', '.join(missing)})"
+
+        issues = []
+        if not quality_known:
+            issues.append('quality review has no score in the manifest')
+        elif quality_score < READY_QUALITY_MIN:
+            issues.append(f'quality score {quality_score} < {READY_QUALITY_MIN}')
+        if not red_known:
+            issues.append('no red-team critical count')
+        elif red_critical > READY_RED_CRITICAL_MAX:
+            issues.append(f'{red_critical} critical red-team finding(s)')
+        if not access_known:
+            issues.append('accessibility review has no score in the manifest')
+        elif access_score < READY_ACCESS_MIN:
+            issues.append(f'accessibility score {access_score} < {READY_ACCESS_MIN}')
+        if level_a_violations:
+            issues.append(f'{len(level_a_violations)} WCAG Level-A violation(s)')
+        if not issues:
+            return 'READY TO EXPORT'
+        return f"NOT-READY ({', '.join(issues)})"
+
+    print(f'  Verdict: {verdict()}')
     print()
-PY
-}
 
-# --context: the lines a skill's Context Recovery reads. Silent only when there
-# is no learnings file and the timeline is missing or has no readable entries.
-if [ "$CONTEXT_ONLY" -eq 1 ]; then
-  if [ -f "$TIMELINE" ]; then
-    timeline_summary context 2>/dev/null || true
-  fi
-  if [ -f "$LEARNINGS" ]; then
-    LEARN_COUNT=$(wc -l < "$LEARNINGS" 2>/dev/null | tr -d ' ')
-    echo "LEARNINGS: $LEARN_COUNT"
-    if [ "$LEARN_COUNT" -gt 0 ] 2>/dev/null; then
-      "$(dirname "$0")/idstack-learnings" search --limit 3 2>/dev/null || true
-    fi
-  fi
-  exit 0
-fi
 
-if [ "$READINESS_ONLY" -eq 0 ]; then
-  echo "=============================="
-  echo "  idstack course status"
-  echo "=============================="
-  echo ""
-fi
-
-# Reports — list every per-skill Markdown report present under the course's
-# export folder, plus the index.md dashboard. The dashboard is what the
-# designer reads; the manifest is for the system. A first skill has no
-# timeline until it completes, so the no-timeline branch calls this too: a
-# report that is in progress still shows.
-list_reports() {
-[ -d ".idstack/exports" ] && [ "$READINESS_ONLY" -eq 0 ] || return 0
-  # Find the course folder. Prefer the slug the skills write to (the rule
-  # lives in idstack-slugify --from-manifest); fall back to the only subfolder
-  # if exactly one exists (handles legacy folders left behind after a course
-  # rename).
-  COURSE_DIR=""
-  if [ -x "$(dirname "$0")/idstack-slugify" ]; then
-    _SLUG=$("$(dirname "$0")/idstack-slugify" --from-manifest "$MANIFEST" 2>/dev/null || true)
-    [ -n "$_SLUG" ] && [ -d ".idstack/exports/$_SLUG" ] && COURSE_DIR=".idstack/exports/$_SLUG"
-  fi
-  if [ -z "$COURSE_DIR" ]; then
-    SUBDIR_COUNT=$(find .idstack/exports -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
-    if [ "$SUBDIR_COUNT" = "1" ]; then
-      COURSE_DIR=$(find .idstack/exports -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -1)
-    fi
-  fi
-
-  if [ -n "$COURSE_DIR" ]; then
-    REPORT_COUNT=$(find "$COURSE_DIR" -maxdepth 1 -name '*.md' -type f 2>/dev/null | wc -l | tr -d ' ')
-    if [ "$REPORT_COUNT" -gt 0 ] 2>/dev/null; then
-      echo ""
-      echo "Reports (read these files):"
-      if [ -f "$COURSE_DIR/index.md" ]; then
-        echo "  $COURSE_DIR/index.md  <-- course dashboard, start here"
-      fi
-      for f in "$COURSE_DIR"/*.md; do
-        [ "$f" = "$COURSE_DIR/index.md" ] && continue
-        [ -f "$f" ] || continue
-        # A report that still has the init status line, or the finish --stopped line, is not finished.
-        if grep -qxF '**Status:** in progress. A section with a draft mark waits for your approval.' "$f" 2>/dev/null; then
-          echo "  $f (in progress)"
-        elif grep -qxF '**Status:** stopped. The skill stopped before the end of the report.' "$f" 2>/dev/null; then
-          echo "  $f (stopped)"
-        else
-          echo "  $f"
-        fi
-      done
-      # LMS packages
-      for f in "$COURSE_DIR"/course-export.imscc "$COURSE_DIR"/scorm-export.zip; do
-        [ -f "$f" ] && echo "  $f  <-- LMS package"
-      done
-    fi
-  fi
-}
-
-if [ ! -f "$TIMELINE" ]; then
-  if [ "$READINESS_ONLY" -eq 1 ]; then
-    echo "No timeline data. Run the pipeline skills first."
-  else
-    echo "There is no course data."
-    echo "To start a new course, run /idstack:needs-analysis."
-    echo "To import a course that you have, run /idstack:course-import."
-    list_reports
-  fi
-  exit 0
-fi
-
-if [ "$READINESS_ONLY" -eq 0 ]; then
-  timeline_summary dashboard || echo "Error: idstack cannot read the timeline."
-fi
-
-# Learnings count
-if [ -f "$LEARNINGS" ] && [ "$READINESS_ONLY" -eq 0 ]; then
-  LEARN_COUNT=$(wc -l < "$LEARNINGS" 2>/dev/null | tr -d ' ')
-  [ "$LEARN_COUNT" -gt 0 ] 2>/dev/null && echo "Learnings: $LEARN_COUNT entries"
-fi
-
-list_reports
-
-# Readiness table (shown with --readiness flag or appended to full output)
-if [ "$READINESS_ONLY" -eq 1 ] || [ -f "$MANIFEST" ]; then
-  python3 -c "
-import json, sys, os
-
-manifest_file = '$MANIFEST'
-timeline_file = '$TIMELINE'
-readiness_only = $READINESS_ONLY
-READY_QUALITY_MIN     = $READY_QUALITY_MIN
-READY_ACCESS_MIN      = $READY_ACCESS_MIN
-READY_RED_CRITICAL_MAX = $READY_RED_CRITICAL_MAX
-
-if not os.path.exists(timeline_file):
-    if readiness_only:
-        print('No timeline data. Run the pipeline skills first.')
+# --context: the lines a skill's Context Recovery reads. Never reads project.json.
+if context_only:
+    if os.path.isfile(timeline_file):
+        try:
+            events = load_timeline(timeline_file)
+        except Exception:
+            events = []
+        if events:
+            _, completed, quality_reviews, trend, dims, next_skill = summarize_events(events)
+            tp = dims.get('teaching_presence', '?')
+            sp = dims.get('social_presence', '?')
+            cp = dims.get('cognitive_presence', '?')
+            if quality_reviews:
+                print('QUALITY_TREND: ' + trend)
+                if dims:
+                    print('LAST_PRESENCE: T=%s S=%s C=%s' % (tp, sp, cp))
+            # No f-string here: nesting same-type quotes in a replacement field is a
+            # SyntaxError before Python 3.12, and macOS system python3 is 3.9.
+            print('SKILLS_COMPLETED: ' + ','.join(sorted(completed)))
+            last_completed = [e for e in events if e.get('event') == 'completed']
+            if last_completed:
+                last = last_completed[-1]
+                print('LAST_SKILL: %s at %s' % (last.get('skill', '?'), last.get('ts', '?')))
+            if next_skill:
+                print('SUGGESTED_NEXT: ' + next_skill)
+    learn_count, recent_learnings = read_learnings(learnings_file)
+    if learn_count is not None:
+        print(f'LEARNINGS: {learn_count}')
+        for rec in recent_learnings:
+            print(rec)
     sys.exit(0)
 
-# Read timeline for completed skills
+# --readiness: pre-export readiness table only.
+if readiness_only:
+    if not os.path.isfile(timeline_file):
+        print('No timeline data. Run the pipeline skills first.')
+        sys.exit(0)
+    try:
+        events = load_timeline(timeline_file)
+        completed = {e.get('skill', '') for e in events if e.get('event') == 'completed'}
+        _, manifest = load_manifest(manifest_file)
+        print_readiness(completed, manifest, only=True)
+    except Exception:
+        print('  (Error: idstack cannot calculate the readiness.)')
+    sys.exit(0)
+
+# Full dashboard mode.
+print('==============================')
+print('  idstack course status')
+print('==============================')
+print()
+
+manifest_exists, manifest = load_manifest(manifest_file)
+
+if not os.path.isfile(timeline_file):
+    print('There is no course data.')
+    print('To start a new course, run /idstack:needs-analysis.')
+    print('To import a course that you have, run /idstack:course-import.')
+    list_reports(manifest)
+    sys.exit(0)
+
 events = []
-for line in open(timeline_file):
-    try: e = json.loads(line)
-    except: continue
-    if isinstance(e, dict) and isinstance(e.get('skill', ''), str): events.append(e)
+timeline_ok = True
+try:
+    events = load_timeline(timeline_file)
+except Exception:
+    timeline_ok = False
+    print('Error: idstack cannot read the timeline.')
 
 completed = set()
-for e in events:
-    if e.get('event') == 'completed':
-        completed.add(e.get('skill', ''))
+if timeline_ok:
+    if not events:
+        print('The timeline has no entries that idstack can read.')
+    else:
+        skills_run, completed, quality_reviews, trend, dims, next_skill = summarize_events(events)
+        tp = dims.get('teaching_presence', '?')
+        sp = dims.get('social_presence', '?')
+        cp = dims.get('cognitive_presence', '?')
 
-# Read manifest for scores
-manifest = {}
-if os.path.exists(manifest_file):
-    try: manifest = json.load(open(manifest_file))
-    except: pass
+        project_name = manifest_project_name(manifest, 'unknown')
+        print('Project: ' + project_name)
+        print()
 
-# Build readiness table
-quality_score = manifest.get('quality_review', {}).get('overall_score', 0)
-quality_reviewed = 'course-quality-review' in completed
-# A missing, 0 or non-int score fails closed: the timeline can log a completed review when the manifest write failed.
-quality_known = type(quality_score) is int and quality_score > 0
-red_team = manifest.get('red_team_audit', {})
-red_critical = (red_team.get('findings_summary') or {}).get('critical')
-# A missing or non-int count must fail closed, never pass the gate as 0.
-red_known = type(red_critical) is int
-red_reviewed = 'red-team' in completed
-access = manifest.get('accessibility_review', {})
-access_score = access.get('score', {}).get('overall', 0)
-access_reviewed = 'accessibility-review' in completed
-access_known = type(access_score) is int and access_score > 0
-# Level-A WCAG violations force NOT-READY regardless of overall score.
-wcag_violations = access.get('wcag_violations', []) or []
-level_a_violations = [v for v in wcag_violations if isinstance(v, dict) and v.get('level') == 'A']
+        print('Skills completed:')
+        for s in pipeline:
+            count = skills_run.get(s, 0)
+            marker = 'x' if count > 0 else ' '
+            suffix = f' ({count}x)' if count > 1 else ''
+            print(f'  [{marker}] /idstack:{s}{suffix}')
+        print()
 
-# Per-skill tier: NOT RUN / NEEDS-WORK / READY
-def quality_tier():
-    if not quality_reviewed: return 'NOT RUN'
-    return 'READY' if quality_known and quality_score >= READY_QUALITY_MIN else 'NEEDS-WORK'
+        if quality_reviews:
+            print(f'Quality trend: {trend}')
+            if dims:
+                print(f'Last presence scores: Teaching={tp}/10  Social={sp}/10  Cognitive={cp}/10')
+                cd = dims.get('cross_domain')
+                if isinstance(cd, dict) and cd:
+                    print('Cross-domain: CogLoad=%s/10  Multimedia=%s/10  Feedback=%s/10' % (
+                        cd.get('cognitive_load', '?'), cd.get('multimedia', '?'), cd.get('feedback_quality', '?')))
+            print()
 
-def red_tier():
-    if not red_reviewed: return 'NOT RUN'
-    return 'READY' if red_known and red_critical <= READY_RED_CRITICAL_MAX else 'NEEDS-WORK'
+        if not next_skill and 'needs-analysis' not in completed and 'course-import' not in completed:
+            next_skill = 'needs-analysis'
+        if next_skill:
+            print(f'Recommended next: /idstack:{next_skill}')
+            print()
 
-def access_tier():
-    if not access_reviewed: return 'NOT RUN'
-    if access_known and access_score >= READY_ACCESS_MIN and not level_a_violations:
-        return 'READY'
-    return 'NEEDS-WORK'
+learn_count, _ = read_learnings(learnings_file)
+if learn_count and learn_count > 0:
+    print(f'Learnings: {learn_count} entries')
 
-if readiness_only:
-    print()
-print('─── Course Readiness ───')
-print()
-q_status = quality_tier()
-r_status = red_tier()
-a_status = access_tier()
-print(f'  Quality Review:       {q_status:<11} Score: {quality_score}/100  (READY threshold: {READY_QUALITY_MIN})')
-print(f'  Red Team Audit:       {r_status:<11} Critical: {red_critical if red_known else \"none\"}  (READY threshold: <= {READY_RED_CRITICAL_MAX})')
-a_extra = f'  WCAG Level-A violations: {len(level_a_violations)}' if level_a_violations else ''
-print(f'  Accessibility Review: {a_status:<11} Score: {access_score}/100  (READY threshold: {READY_ACCESS_MIN}{a_extra})')
-print()
+list_reports(manifest)
 
-# Overall verdict — strict gate. Any unmet condition produces NOT-READY,
-# with itemized reasons. Missing reviews produce INCOMPLETE.
-def verdict():
-    missing = []
-    if not quality_reviewed: missing.append('/idstack:course-quality-review')
-    if not red_reviewed:     missing.append('/idstack:red-team')
-    if not access_reviewed:  missing.append('/idstack:accessibility-review')
-    if missing:
-        return f\"INCOMPLETE (run {', '.join(missing)})\"
-
-    issues = []
-    if not quality_known:
-        issues.append('quality review has no score in the manifest')
-    elif quality_score < READY_QUALITY_MIN:
-        issues.append(f'quality score {quality_score} < {READY_QUALITY_MIN}')
-    if not red_known:
-        issues.append('no red-team critical count')
-    elif red_critical > READY_RED_CRITICAL_MAX:
-        issues.append(f'{red_critical} critical red-team finding(s)')
-    if not access_known:
-        issues.append('accessibility review has no score in the manifest')
-    elif access_score < READY_ACCESS_MIN:
-        issues.append(f'accessibility score {access_score} < {READY_ACCESS_MIN}')
-    if level_a_violations:
-        issues.append(f'{len(level_a_violations)} WCAG Level-A violation(s)')
-    if not issues:
-        return 'READY TO EXPORT'
-    return f\"NOT-READY ({', '.join(issues)})\"
-
-print(f'  Verdict: {verdict()}')
-print()
-" || echo "  (Error: idstack cannot calculate the readiness.)"
-fi
+if manifest_exists:
+    try:
+        print_readiness(completed, manifest, only=False)
+    except Exception:
+        print('  (Error: idstack cannot calculate the readiness.)')
+PY
