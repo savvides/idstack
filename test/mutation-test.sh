@@ -338,7 +338,7 @@ fresh
 python3 - "$WORK/r/scripts/idstack-status" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read()
-s = s.replace("    if level_a_violations:\n        issues.append(f'{len(level_a_violations)} WCAG Level-A violation(s)')\n", "")
+s = s.replace("        if level_a_violations:\n            issues.append(f'{len(level_a_violations)} WCAG Level-A violation(s)')\n", "")
 open(p, 'w').write(s)
 PY
 expect_fail "WCAG Level-A override dropped from verdict" "$WORK/r/test/test-status.sh"
@@ -1526,8 +1526,8 @@ expect_fail "a semicolon in a doctor PROBLEM explanation" "$WORK/r/test/test-doc
 # the --readiness text check sees it.
 fresh
 mutate scripts/idstack-status <<'PY'
-old = 'echo "No timeline data. Run the pipeline skills first."'
-new = 'echo "No timeline data. You should run the pipeline skills first."'
+old = "print('No timeline data. Run the pipeline skills first.')"
+new = "print('No timeline data. You should run the pipeline skills first.')"
 PY
 expect_fail "a word-list word in the --readiness text" "$WORK/r/test/test-status.sh"
 
@@ -1838,8 +1838,8 @@ expect_fail "a skill reads project_name with inline Python again" "$WORK/r/test/
 # 56b. slugify --from-manifest drops the needs_analysis.project_name fallback,
 # so skills and the dashboard disagree again -> smoke-test must fail.
 fresh
-mutate scripts/idstack-slugify <<'PY'
-old = ' or (d.get("needs_analysis") or {}).get("project_name")'
+mutate scripts/lib/slugify.py <<'PY'
+old = ' or (na.get("project_name") if isinstance(na, dict) else "")'
 new = ''
 PY
 expect_fail "slugify --from-manifest drops the needs_analysis fallback" "$WORK/r/test/smoke-test.sh" "$WORK/r"
@@ -2424,7 +2424,7 @@ suite_mutation "report finish --stopped skips a report with no status line" \
 
 # 73f. idstack-status shows a stopped report as a plain report again (#199) -> test-status must fail.
 suite_mutation "idstack-status does not mark a stopped report" \
-  scripts/idstack-status 'echo "  $f (stopped)"' 'echo "  $f"' test-status.sh
+  scripts/idstack-status "return ' (stopped)' if has_stopped else ''" "return ''" test-status.sh
 
 # 74a. The plugin-cache fix installs from a stale marketplace again (#205) -> test-doctor must fail.
 suite_mutation "idstack-doctor does not update the marketplace before the install" \
@@ -2555,18 +2555,15 @@ shell_mutation "a course-import Canvas read has no --max-time" \
 shell_mutation "a course-export Canvas call does not start with -q" \
   skills/course-export/SKILL.md.tmpl 'curl -q -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' 'curl -K - -s -g --max-time 60 -w "\n%{http_code}" "$@"' test-skill-shell-zsh.sh
 
-# 82a. The dashboard and --context reader crash on a timeline line that is not an object again.
+# 82a. The unified timeline reader (dashboard, --context, --readiness) crashes on a timeline line that is not an object again.
 suite_mutation "the timeline reader keeps a line that is not an object" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
-        events.append(e)" "    events.append(e)" test-status.sh
-# 82b. The readiness reader crashes on a timeline line that is not an object again.
-suite_mutation "the readiness reader keeps a line that is not an object" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str): events.append(e)" "    events.append(e)" test-status.sh
+  scripts/idstack-status "        if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+            events.append(e)" "        events.append(e)" test-status.sh
 # 82e. A completed event with a skill that is not text crashes the timeline reader again.
 suite_mutation "the timeline reader keeps a skill that is not text" \
-  scripts/idstack-status "    if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
-        events.append(e)" "    if isinstance(e, dict):
-        events.append(e)" test-status.sh
+  scripts/idstack-status "        if isinstance(e, dict) and isinstance(e.get('skill', ''), str):
+            events.append(e)" "        if isinstance(e, dict):
+            events.append(e)" test-status.sh
 # 82c. "dimensions": null crashes the timeline reader again.
 suite_mutation "the timeline reader reads a null dimensions" \
   scripts/idstack-status "if not isinstance(dims, dict):" "if dims is None and False:" test-status.sh
