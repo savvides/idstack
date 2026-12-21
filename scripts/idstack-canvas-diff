@@ -45,6 +45,8 @@ import tempfile
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, 'lib'))
+from canvas_settings import Stop, load_settings as _load_settings  # noqa: E402  one canvas.env parser for both tools
 SETTINGS = '.idstack/canvas.env'
 BASELINE = '.idstack/canvas-baseline.json'
 MANIFEST = '.idstack/project.json'
@@ -82,43 +84,8 @@ def canvas_shape(e):
                 % type(e).__name__)
 
 
-class Stop(Exception):
-    def __init__(self, code, msg):
-        Exception.__init__(self, msg)
-        self.code = code
-
-
 def load_settings():
-    if not os.path.isfile(SETTINGS):
-        raise Stop(2, 'CANVAS_ENV_MISSING: no %s in this folder. Run /idstack:course-import '
-                      '(Canvas API) first.' % SETTINGS)
-    vals = {}
-    try:
-        with open(SETTINGS, encoding='utf-8', errors='replace') as f:
-            lines = f.read().lstrip('\ufeff').splitlines()  # Notepad writes a BOM
-    except OSError as e:
-        raise Stop(2, 'CANVAS_ENV_UNREADABLE: idstack cannot read %s (%s).' % (SETTINGS, e.strerror))
-    for line in lines:
-        m = re.match(r"^(?:export\s+)?(CANVAS_[A-Z_]+)=(['\"]?)(.*)\2$", line.strip())
-        if m:
-            vals[m.group(1)] = m.group(3)
-    base = vals.get('CANVAS_BASE_URL', '').rstrip('/')
-    course = vals.get('CANVAS_COURSE_ID', '')
-    token = vals.get('CANVAS_TOKEN', '')
-    u = urllib.parse.urlsplit(base)
-    # A user name changes the host. curl sends https://expected@other.example to other.example.
-    if (u.scheme != 'https' or not u.netloc or u.query or u.fragment
-            or u.username is not None or u.password is not None
-            or re.search(r"[\s'\"\\]", base)):
-        raise Stop(2, 'CANVAS_URL_NOT_HTTPS: the Canvas URL in %s must be an https:// address '
-                      'with no user name, no "?" and no "#".' % SETTINGS)
-    if not re.fullmatch(r'[0-9]{1,20}', course):
-        raise Stop(2, 'CANVAS_COURSE_ID_BAD: the course ID in %s must be a number.' % SETTINGS)
-    if not token:
-        raise Stop(2, 'CANVAS_TOKEN_EMPTY: add the token to %s.' % SETTINGS)
-    if re.search(r'[\s"\\]', token):
-        raise Stop(2, 'CANVAS_TOKEN_BAD: the token in %s has a space, a quotation mark or a backslash.' % SETTINGS)
-    return base, course, token
+    return _load_settings(SETTINGS, unified_url_error=True)
 
 
 def canvas_request(settings, path):

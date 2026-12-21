@@ -32,6 +32,7 @@ scripts/idstack-report-section append <report> <draft>   # Check, then add the s
 scripts/idstack-report-section approve <report> [--draft <f>]  # Remove each draft mark; print SECTION_APPROVED: <heading>; delete the draft
 scripts/idstack-report-section finish <report> # Fail on a placeholder or a draft that remains; remove the status line.
                                            # --stopped (skill stopped early) leaves a stopped status line and fills each empty reserved section
+scripts/idstack-canvas-api setup|validate|check-course|get|push-*  # Canvas LMS API helper for course-import (Path C) and course-export (Path B); parses .idstack/canvas.env without shell execution
 scripts/idstack-canvas-diff snapshot           # Canvas sync dry run (#132), GET only: record a hash baseline of pages, assignments, outcomes
 scripts/idstack-canvas-diff diff <proposal>    # Write .idstack/exports/<course-slug>/canvas-sync-dry-run.md: what a push changes, conflicts marked. Design: docs/lms-sync.md
 scripts/package-extension.sh                   # Package Chrome extension into build/ for Web Store distribution
@@ -65,6 +66,7 @@ Tests (run in CI on every PR and every push to main — see `.github/workflows/t
 ./test/test-rendered-landing.js   # Renders docs/index.html in headless Chrome and asserts the outcome:
                                   # no sideways scroll, 44px touch targets, column counts (node + Chrome)
 python3 test/test-ste-check.py          # scripts/idstack-ste-check unit tests (smoke-test also runs them)
+python3 test/test-canvas-api.py         # Tests for scripts/idstack-canvas-api with a fake curl: setup, validate, get, push-*, shell-metacharacter rejection (smoke-test also runs them)
 python3 test/test-canvas-diff.py        # Tests for scripts/idstack-canvas-diff on the fixtures in test/fixtures/canvas/ with a fake curl: each state,
                                         # every request a GET, the token only on stdin (smoke-test also runs them)
 python3 test/test-report-section.py     # Tests for scripts/idstack-report-section: init, check, append, approve, finish (smoke-test also runs them)
@@ -219,7 +221,7 @@ Every skill template follows this pattern:
 
 Never put model-filled or course-derived text (titles, HTML, file paths, hrefs, names, keywords, log JSON) in a quoted shell string. Read it with a quoted heredoc, `IFS= read -r X <<'MARKER'` (`-d '' ... || true` for multi-line), or have the model Write a file and send it with `--data-urlencode "field@file"`. `test/test-skill-shell-zsh.sh` checks this in bash 3.2 and zsh.
 
-Canvas curl calls take the token on stdin: `printf 'header = "Authorization: Bearer %s"\nproto = "=https"\n' "$CANVAS_TOKEN" | curl -q -K - -s -g --max-time 60 ...`: `-q` first, so `~/.curlrc` cannot add a method or a redirect, and `-g`, so `{a,b}` in a URL is not a list. Never `-H "...$CANVAS_TOKEN"`: the token then shows in `ps`.
+The Canvas token never goes through the shell. Only `scripts/idstack-canvas-api` and `scripts/idstack-canvas-diff` parse `.idstack/canvas.env` as plain key-value data, and they pass the token to `curl` only on stdin (`curl -q -K - -s -g --max-time 60`): `-q` first, so `~/.curlrc` cannot add a method or a redirect, and `-g`, so `{a,b}` in a URL is not a list. Never `-H "...$CANVAS_TOKEN"` or shell sourcing of `.idstack/canvas.env`. A skill block that sources `.idstack/canvas.env` or names `CANVAS_TOKEN` fails smoke-test.
 
 The Moodle token never goes through the shell. Only `scripts/idstack-moodle-import` reads `.idstack/moodle.env`, and it sends the token as `wstoken` in the POST body. A skill block that sources, prints or names the token fails smoke-test.
 
@@ -235,6 +237,7 @@ Logic used by more than one script — or that deserves a unit test — lives in
 - `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
 - `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
 - `scripts/lib/ste_check.py` — the ASD-STE100 checker: word list, Markdown/HTML/text parsers, `check_text`. Imported by `scripts/idstack-ste-check` and `scripts/idstack-report-section`
+- `scripts/lib/canvas_settings.py` — non-executing parser, validator, and writer for `.idstack/canvas.env`. Imported by `scripts/idstack-canvas-api` and `scripts/idstack-canvas-diff`
 
 Atomic file writes (manifest, reports, learnings): `mkstemp` in the directory of `os.path.realpath(target)`, then `shutil.copymode`, then `os.replace` onto the real path. Create the tempfile inside the `try`; on failure exit non-zero with the target unchanged.
 
