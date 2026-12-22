@@ -17,9 +17,9 @@ The Markdown report follows the skeleton in `templates/report.md.tmpl` and the c
 
 `report_path` is an optional string field on every section that produces a report. It is a path relative to the project root (typically `.idstack/exports/<course-slug>/<skill>.md`). Empty string means the skill hasn't run yet, or ran in a mode that didn't produce a report. Renaming a course's `project_name` changes the slug, which moves future exports to a new folder; older folders are left in place.
 
-### Two ways to write to the manifest
+### How to write to the manifest
 
-**1. Recommended — `scripts/idstack-manifest-merge`:** write only your sections, the tool merges atomically.
+**`scripts/idstack-manifest-merge`:** write only your sections, the tool merges atomically.
 
 ```bash
 # Run this in a block that starts with your skill's own idstack resolve lines,
@@ -32,9 +32,9 @@ PAYLOAD
 (Skills also read this file raw, so it carries no `IDSTACK_RESOLVE` placeholder
 and no copy of the resolve lines.)
 
-The merge tool replaces only the named top-level sections, preserves every other section, updates the top-level `updated` timestamp, validates JSON on read, and rejects unknown sections. When there is no manifest, `--create` first makes one with `scripts/idstack-migrate --init`. That manifest is at the current schema version and has every top-level section, but a section can lack fields until its skill writes it. Repeat `--section`/`--payload` to write several sections in one atomic write, and use `--set project_name=<value>` for the top-level name. Use this in preference to inlining the full manifest in `Edit` operations.
+The merge tool replaces only the named top-level sections, preserves every other section, updates the top-level `updated` timestamp, validates JSON on read, and rejects unknown sections. When there is no manifest, `--create` first makes one with `scripts/idstack-migrate --init`. That manifest is at the current schema version and has every top-level section, but a section can lack fields until its skill writes it. Repeat `--section`/`--payload` to write several sections in one atomic write, and use `--set project_name=<value>` for the top-level name.
 
-**2. Fallback — manual full-manifest write:** if the merge tool is unavailable for some reason, Read the full manifest, modify only your section, Write back. Preserve all other sections verbatim. Use the full schema below as reference.
+If the merge tool is missing or shows an error, show the error to the user and stop. Do not write `.idstack/project.json` with the Write or Edit tool.
 
 ### Top-level fields
 

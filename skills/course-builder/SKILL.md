@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -654,7 +680,7 @@ Key findings encoded as decision rules in this skill:
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -678,9 +704,11 @@ The shared preamble above already ran the manifest existence check
 **If NO_MANIFEST:**
 - Say: "idstack must have a project manifest with learning objectives to generate course content.
   Run `/idstack:needs-analysis` followed by `/idstack:learning-objectives` to build the foundation.
-  If you have objectives ready, I can create a minimal manifest to work from — just
+  If you have objectives ready, I can work from them — just
   tell me your learning objectives, course modality, and timeline."
-- If the user provides objectives directly, create a minimal manifest and proceed.
+- If the user provides objectives directly, use them from the chat and proceed. Do not
+  write a manifest now. Step 8 creates it with `--create`. In the Next steps, tell the
+  user to run `/idstack:learning-objectives` to save the objectives.
   You can generate content without the full pipeline, but the output will be less
   informed. Note what is missing in your summary.
 
@@ -786,8 +814,8 @@ Save the chosen mode under `course_content.mode` (`"build-new"` or `"gap-fill"`)
 
 The steps below describe **build-new mode**. In gap-fill mode (see "Mode detection" above), most of these steps are skipped — invoke individual sub-steps only for the specific artifacts the user confirmed as targets.
 
-Walk through content generation step by step. Ask questions using AskUserQuestion.
-Do not batch multiple questions.
+Walk through content generation step by step. Ask one question at a time.
+Use AskUserQuestion when the answer is a choice. Ask free-text questions in plain chat.
 
 ### Step 1: Analyze Manifest and Determine Scope
 
@@ -1265,7 +1293,7 @@ The payload is the **flat section contents** (no enclosing `course_content` key)
 
 The `placeholders_used` array lists any fields where placeholder text was used because the user chose to skip or defer those details. It is a record for the designer of what still needs to be filled in. No other skill reads this field.
 
-Use only the approved rows of the report. `generated_files` comes from the `## Generated artifacts` rows. `placeholders_used` comes from their Notes cells. `recommended_generation_targets` comes from the `## Generation targets` rows: one item for each row, with `description` (the Target cell), `source` (the Source finding cell, for example `red-team:alignment-3` or `user-request`), `status` (`generated`, `deferred` or `declined`) and `output_path` (the generated file, only when the status is `generated`).
+Use only the approved rows of the report. In gap-fill mode, or if the user selected an update (not "start again"), read the existing `course_content` section first and start the payload from it, because the merge tool replaces the full section. Keep the existing entries of `syllabus`, `modules`, `assessments`, `rubrics` and `generated_files`, and add the files of this run. Do not list a file two times. The new entries of `generated_files` come from the `## Generated artifacts` rows. `placeholders_used` comes from their Notes cells. `recommended_generation_targets` comes from the `## Generation targets` rows: one item for each row, with `description` (the Target cell), `source` (the Source finding cell, for example `red-team:alignment-3` or `user-request`), `status` (`generated`, `deferred` or `declined`) and `output_path` (the generated file, only when the status is `generated`).
 
 After writing the manifest, confirm:
 
@@ -1293,7 +1321,7 @@ Do not show a summary table in the chat. Use the closing message at the end of S
 
 ## Spec Review Loop
 
-After all content files are generated but BEFORE presenting the final summary to the
+After all content files are generated but before presenting the final summary to the
 user, run an adversarial self-review with the **Agent tool**.
 
 **Dispatch 1 agent:**
@@ -1302,7 +1330,11 @@ user, run an adversarial self-review with the **Agent tool**.
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble in the agent prompt. The agent cannot see the preamble. Its changes go into the course files.
 
-**After the agent returns:**
+If the manifest has no `learning_objectives.ilos`, put the objectives from the user in the agent prompt.
+
+In gap-fill mode, replace check (1) in the prompt with: "(1) Each generated file aligns to the ILO that it names." Do check (3) only for the module files in `.idstack/course-content/`. Add this sentence to the prompt: "This course has other modules that are not in these files. Do not report them as missing."
+
+**When you have the result of the agent:**
 - If issues were found that can be auto-fixed (e.g., missing ILO reference, wrong Bloom's verb), fix them in the generated files.
 - Put each issue in the `## Alignment review` section, with the Status `fixed` or `open`.
 - If an open issue is critical and needs the user, also put it in the `## Findings` section.

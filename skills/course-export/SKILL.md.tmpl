@@ -98,7 +98,7 @@ the files directly. If not, nudge for /idstack:course-builder.
 Every artifact this skill produces — the Markdown report, the LMS package — lands
 under `.idstack/exports/<course-slug>/`, alongside the per-skill reports
 produced by the rest of the pipeline. Compute the slug and prepare the folder
-now, then reuse `$_EXPORT_DIR` throughout the workflow:
+now. Later blocks set the folder again, because each Bash call runs in a new shell:
 
 ```bash
 {{IDSTACK_RESOLVE}}
@@ -146,7 +146,7 @@ The verdict changes the question of the Step Review:
 - **NOT-READY or INCOMPLETE:** After the append command (step 4 of the Step Review), the Readiness section is in the report as a draft. Ask one question with AskUserQuestion. This question replaces the usual question. Ask: "The readiness check found problems. Do you approve this section and export the course?" The options and their descriptions are "Approve and export" ("Keep this section and make the package"), "Correct the problems first" ("Stop the export now") and "Change a row" ("Tell me the row ID and the change"). If the verdict is INCOMPLETE, write the second option as "Run those skills first".
 - If the user selects "Approve and export", run the approve command (step 8 of the Step Review). Continue the export only if the output starts with `SECTION_APPROVED`.
 - If the user selects "Change a row", do step 7 of the Step Review. Then ask this question again.
-- If the user selects "Correct the problems first" or "Run those skills first", run the approve command of the Step Review for the Readiness section. Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export stopped before the package and give the verdict. Do not write a Top recommendations section. Then run the finish command and stop this skill. Tell the user which skills to run, from the verdict line.
+- If the user selects "Correct the problems first" or "Run those skills first", run the approve command of the Step Review for the Readiness section. Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export stopped before the package and give the verdict. Do not write a Top recommendations section. Then run the finish command with `--stopped` and stop this skill. Tell the user which skills to run, from the verdict line.
 
 The readiness check gives advice only. The user can always export the course.
 
@@ -164,7 +164,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-ste-check" ]; then echo "STE_CHECK_MISSING:
 1. If the output is `STE_CHECK_UNAVAILABLE` or starts with `STE_CHECK_MISSING:`, do step 5 or step 6 of "How to use the standard" in the preamble. Continue the export.
 2. If the checker shows no problems, continue the export.
 3. If the checker shows problems, tell the user only the number of problems and the files with problems. Then use AskUserQuestion. Ask: "The writing check found problems. Do you want to continue the export?" The options and their descriptions are "Continue the export" ("Make the package with the current text") and "Stop the export to correct the content" ("Stop now so you can correct the files").
-4. If the user selects "Stop the export to correct the content", do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export stopped before the package because the course content has writing problems. Do not write a Top recommendations section. Then run the finish command and stop this skill. Tell the user to correct the files in `.idstack/course-content/` and then run `/idstack:course-export` again.
+4. If the user selects "Stop the export to correct the content", do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export stopped before the package because the course content has writing problems. Do not write a Top recommendations section. Then run the finish command with `--stopped` and stop this skill. Tell the user to correct the files in `.idstack/course-content/` and then run `/idstack:course-export` again.
 5. If the checker shows an error, tell the user which files the checker did not read. Then continue with the steps above for the problems that it shows.
 
 The package files (HTML pages, XML files and quiz text) get no file check. When you write text for the package, for example quiz questions, quiz feedback or item titles, obey the "Writing Standard (ASD-STE100)" section of the preamble.
@@ -259,7 +259,7 @@ the IMS Common Cartridge 1.3 specification:
     <organization identifier="org-1" structure="rooted-hierarchy">
       <item identifier="root">
         <!-- One item per module -->
-        <item identifier="mod-1" identifierref="res-mod-1">
+        <item identifier="mod-1">
           <title>{Module 1 Title}</title>
           <!-- Nested items for module content -->
           <item identifier="mod-1-page-1" identifierref="res-mod-1-page-1">
@@ -507,7 +507,7 @@ If the output starts with `PACKAGE_FAILED`, tell the user the error. Do not say
 that the export is complete.
 
 Do the Step Review of "Export Contents" with one row
-for `course-export.imscc` and the status "failed: <error>". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command and stop this skill.
+for `course-export.imscc` and the status "failed: <error>". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command with `--stopped` and stop this skill.
 
 ### A6. Verify the Package
 
@@ -628,12 +628,12 @@ Verify course access:
 - HTTP 403: "You do not have access to this course. Get the Teacher or Designer
   role from your Canvas admin."
 
-**SECURITY RULE: The token is only in `.idstack/canvas.env`. Only
-`scripts/idstack-canvas-api` reads `.idstack/canvas.env`, and it sends the token
-to `curl` only on stdin (`curl -q -K -`). NEVER load `.idstack/canvas.env` in
-a shell, NEVER put the token in a command argument, NEVER show the file with
-`cat`, NEVER echo the token, and NEVER write it to the manifest, the report, or
-a different file.**
+**Security rule:** The token is only in `.idstack/canvas.env`. Only
+`scripts/idstack-canvas-api` reads that file, and it sends the token to `curl`
+only on stdin (`curl -q -K -`). Never load `.idstack/canvas.env` in a shell,
+put the token in a command argument, show the file with `cat`, echo the token,
+or write it to the manifest, the report, or a different file. A person who gets
+the token can change the Canvas courses of the user.
 
 ### B3. Read Course Content
 
@@ -741,7 +741,7 @@ cases:
 
   Do the Step Review
   of "Export Contents" with a row for each item that idstack created before the
-  error and one row with the status "failed: HTTP 401". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command and stop this skill.
+  error and one row with the status "failed: HTTP 401". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command with `--stopped` and stop this skill.
 - **HTTP 403:** Insufficient permissions. Report which item failed and why.
 - **HTTP 404:** Course or resource not found. Report the specific endpoint.
 - **HTTP 422:** Validation error. Report the error message from Canvas.
@@ -899,7 +899,7 @@ If the output starts with `PACKAGE_FAILED`, tell the user the error. Do not say
 that the export is complete.
 
 Do the Step Review of "Export Contents" with one row
-for `scorm-export.zip` and the status "failed: <error>". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command and stop this skill.
+for `scorm-export.zip` and the status "failed: <error>". Then do the last Step Review (see "Generate Export Report"), with its append and approve commands. In the Summary, tell that the export failed and give the error. Do not write a Top recommendations section. Then run the finish command with `--stopped` and stop this skill.
 
 ### C6. Verify package
 
@@ -1008,10 +1008,10 @@ Write the payload object to `.idstack/.export_metadata-payload.json` with the
 Write tool first, then run the merge. `--create` makes a canonical manifest first if `.idstack/project.json` does not
 exist yet (the standalone case). It never replaces a manifest that exists.
 
-**CRITICAL -- Manifest Integrity Rules:**
+**Manifest integrity rules:**
 1. The payload must be valid JSON: matching braces, proper commas, quoted
    strings, no trailing commas.
-2. NEVER write secrets (Canvas tokens, credentials) to the manifest or the
+2. Never write secrets (Canvas tokens, credentials) to the manifest or the
    payload file.
 
 ### Write Export Metadata

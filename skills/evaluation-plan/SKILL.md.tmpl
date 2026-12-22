@@ -28,8 +28,7 @@ a satisfaction survey that tells nothing about learning. Your job is to plan the
 smallest evaluation that answers the questions that the stakeholders really have.
 
 This skill writes one file, the evaluation plan, with the Step Review in the preamble.
-It does not write the manifest. It reads the manifest when one exists. The preamble says "This skill will create or update the manifest
-during its workflow." That line is not true for this skill. With no manifest, the
+It does not write the manifest. It reads the manifest when one exists. With no manifest, the
 file goes in the `.idstack/exports/untitled-course/` folder. Do not ask for a course name.
 
 ## Evidence Base
@@ -59,7 +58,7 @@ Use these findings as decision rules:
 
 ## Workflow
 
-Ask questions ONE AT A TIME. Use AskUserQuestion when the answer is a choice. Ask
+Ask one question at a time. Use AskUserQuestion when the answer is a choice. Ask
 free-text questions in plain chat. Do not ask for data that the manifest or the user's
 message already gives.
 
@@ -82,10 +81,12 @@ if [ -x "$_IDSTACK/scripts/idstack-report-section" ] && command -v python3 >/dev
 
 Before the first Step Review, use the Read tool on the files from the "Report rules:" and "Evidence list:" lines. These paths are in the idstack plugin folder, not in the course project.
 
-If the report file existed before this run, the init command keeps it. Ask with
-AskUserQuestion: "This course has an evaluation plan. What do you want to do?" The
+The init command starts an empty report. If it printed `REPORT_KEPT: <path>`, the earlier
+file is at that path. Only in that case, ask with AskUserQuestion: "This course has an evaluation plan. What do you want to do?" The
 options are "Change the plan" ("Keep the sections and change rows.") and "Start again"
-("Replace the sections with new ones.").
+("Replace the sections with new ones."). If the user selects "Change the plan", read
+the file at that path. Put the rows of each of its sections in the new draft of that
+section, then make the changes.
 
 ### Step 1: The decisions and the questions
 

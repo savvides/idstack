@@ -66,7 +66,7 @@ Key findings encoded as decision rules in this skill:
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -126,9 +126,8 @@ but proceed. Don't block on incomplete upstream data.
 
 ## Workflow
 
-Walk the user through objective development step by step. Ask questions ONE AT A TIME.
+Walk the user through objective development step by step. Ask one question at a time.
 Use AskUserQuestion when the answer is a choice. Ask free-text questions in plain chat.
-Do not batch multiple questions.
 
 ### Start the Report
 
@@ -195,7 +194,8 @@ Do not do the Step Review of the objectives yet. First do Step 2 for each ambigu
 ### Step 2: Bloom's Ambiguity Resolution
 
 When an action verb in an objective maps to multiple Bloom's levels — and many common
-verbs do — DO NOT auto-classify. Ask the user to clarify.
+verbs do — ask the user which level they mean. Do not classify it yourself, because only
+the user knows what the learners must do.
 
 **Verbs that commonly trigger ambiguity:** analyze, evaluate, demonstrate, explain,
 identify, describe, compare, apply, design, develop, assess, interpret, create.

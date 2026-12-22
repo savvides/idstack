@@ -110,6 +110,7 @@ for item in scripts skills templates test evidence docs extension .claude-plugin
             DESIGN.md ROADMAP.md CLAUDE.md setup; do
   [ -e "$SRC/$item" ] && cp -R "$SRC/$item" "$WORK/base/"
 done
+mkdir -p "$WORK/base/.claude" && cp -R "$SRC/.claude/rules" "$WORK/base/.claude/"  # not .claude/worktrees
 
 fresh() {
   rm -rf "$WORK/r"
@@ -1534,8 +1535,8 @@ expect_fail "a word-list word in the --readiness text" "$WORK/r/test/test-status
 # 44c. A contraction returns to the closing text of setup -> test-setup must fail.
 fresh
 mutate setup <<'PY'
-old = 'echo "  Claude Code reads plugins only when a session starts."'
-new = 'echo "  Claude Code doesn\'t read plugins until a session starts."'
+old = 'echo "  Then Claude Code loads the idstack skills."'
+new = 'echo "  Claude Code doesn\'t load the idstack skills before that."'
 PY
 expect_fail "a contraction in the setup closing text" "$WORK/r/test/test-setup.sh" "$WORK/r"
 
@@ -2574,6 +2575,21 @@ suite_mutation "merge --create waits for its own lock" \
 # 82g. migrate no longer git-ignores the lock file that it makes.
 suite_mutation "migrate leaves .manifest.lock out of the .gitignore" \
   scripts/idstack-migrate "        ignore_lock_file(lock_dir)" "        pass" test-manifest-merge.sh
+
+# 82h. canvas-api get stops printing the HTTP status, so a 404 looks like an empty course.
+suite_mutation "canvas-api get prints no HTTP status" \
+  scripts/idstack-canvas-api "    elif body:
+        print(body)
+    print('HTTP: %s' % code)" "    elif body:
+        print(body)" test-canvas-api.py
+
+# 82i. A rule file names a test that does not exist.
+fresh
+mutate .claude/rules/tests.md <<'PY'
+old = "./test/test-doctor.sh "
+new = "./test/test-doctor-gone.sh "
+PY
+expect_fail "a rule file names a missing test" python3 "$WORK/r/test/check-doc-accuracy.py" "$WORK/r"
 
 # 83a-83c. evidence/references.md loses what lets verify-references.py check it.
 # 83a. An entry loses its DOI.

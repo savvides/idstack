@@ -15,6 +15,9 @@
 
 ### Changed
 
+- **The skills agree with Claude Code 2.1 and Opus 5.6.** After Claude Code compacts a long conversation, a skill reads its own file again and continues from the last completed step. Before, only the start of the skill stayed, and the workflow steps were lost. The skills now wait for the completion message of a sub-agent that runs in the background. They no longer say that a sub-agent cannot start its own sub-agents. Most rules in capital letters are now normal sentences, some with the reason. The token rules have the same limits as before.
+- **`CLAUDE.md` is shorter.** The details for skills, scripts, tests, evidence and releases are now in `.claude/rules/`. Claude Code loads each file only when it works on the related files.
+- **You can type `/reload-plugins` after an install.** Claude Code then loads the skills in the open session. `./setup` and the README now tell this.
 - **The Canvas API steps no longer run `.idstack/canvas.env` as a shell script (#260).** `/idstack:course-import` and `/idstack:course-export` call `scripts/idstack-canvas-api`, which reads the file as text. A course folder from another person can no longer run commands through that file. The token still goes to curl only on stdin. `setup` removes a token that has a space, a quotation mark or a shell character, and prints `CANVAS_TOKEN_BAD`. `scripts/idstack-canvas-diff` uses the same reader, so the two tools refuse the same tokens.
 - **The buttons, the email field and the frameworks switch on idstack.org and in the Chrome extension have darker borders (#255).** The borders have a contrast of 3:1 or more (WCAG 1.4.11). Before, the contrast was approximately 1.6:1.
 - **A meta-analysis of correlations is T3, not T1.** T1 is an RCT, or a meta-analysis of intervention studies with learning outcome measures. A meta-analysis that pools correlations or test data shows an association, not that a design change causes learning. Each tier table in the skills, the docs and the extension has this rule. [Assessment-4], [Assessment-23], [Needs-13], [Learner-21], [Evaluation-23], [Evaluation-24] and [Online-18] move from T1 to T3, and each citation of them changes.
@@ -25,6 +28,12 @@
 
 ### Fixed
 
+- **Skills no longer lose approved work.** A question bank or a storyboard with several groups keeps each group in the report. Before, each group replaced the group before it. "Add questions" and "Change the storyboard" now read the earlier file. When `/idstack:course-builder` adds a file to a course, the manifest keeps the files of the earlier runs.
+- **`/idstack:course-import` can tell a Canvas error from an empty course.** `scripts/idstack-canvas-api get` now prints `HTTP: <code>` as its last line. Before, a 404 or a 429 looked like a course with no items.
+- **`/idstack:pipeline` skips each completed skill, also after the starting point.** It also no longer gives the welcome-back message in each skill.
+- **An accessibility report has no guessed `Met` rows.** The WCAG sub-agent now gives a status for each criterion that it examined. The other criteria go in Limitations.
+- **A stopped export is marked as stopped.** `/idstack:course-export` used the normal finish command, so a failed export looked complete.
+- **Instructions in the skills agree with each other.** Examples: no text permits a direct edit of the manifest, except the repair in `/idstack:start`. The alignment questions come before the sub-agents start. The red-team sub-agents get the course inputs and the evidence list.
 - **The Chrome extension sends Canvas requests only to the course that it audits (#253).** A redirect or a next-page link to a different host or a different course stops the audit. Before, the extension followed it with the Canvas cookies of the user.
 - **`idstack-report-section check` gives the correct line for a writing-standard problem (#259).** For example, a line with the time `10:30:` moved the problem to line 30. The check now runs in the same process (`scripts/lib/ste_check.py`).
 - **Claims now agree with their cited papers.** An audit compared each claim in the skills, the extension, the README and the landing page with the paper that it cites. Claims that said more than the paper now say only what it shows. Claims with the wrong paper now cite the correct one. A claim that no paper supports is removed, or idstack now calls it a working threshold. Examples: the modality and redundancy rules now give the conditions where they apply, and the advice against learning styles now cites the meta-analyses (#250).

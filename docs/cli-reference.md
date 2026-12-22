@@ -197,7 +197,7 @@ The dashboard and the readiness table read all of the lines of the timeline. Wit
 | 0 | Output printed, or `--help` |
 | 2 | python3 is missing, an unknown argument, or `--readiness` with `--context` |
 
-Files: reads `.idstack/timeline.jsonl`, `.idstack/learnings.jsonl` and `.idstack/project.json`. Lists the `.md` files, `course-export.imscc` and `scorm-export.zip` in `.idstack/exports/<course-slug>/`. It gets the slug from `idstack-slugify --from-manifest`.
+Files: reads `.idstack/timeline.jsonl`, `.idstack/learnings.jsonl` and `.idstack/project.json`. Lists the `.md` files, `course-export.imscc` and `scorm-export.zip` in `.idstack/exports/<course-slug>/`. It gets the slug from `scripts/lib/slugify.py`, the code that `idstack-slugify` runs.
 
 If that folder is missing and `.idstack/exports/` has only one subfolder, it uses that subfolder. A report that still has the `init` status line shows `(in progress)`. A report with the stopped status line of `finish --stopped` shows `(stopped)`. Writes nothing.
 
@@ -449,7 +449,7 @@ scripts/idstack-canvas-api push-discussion --module-id=<id>
 | `setup` | Validates the URL and course ID, writes `.idstack/canvas.env` (mode `0600`) while keeping only a valid existing token, and adds `canvas.env` (and `canvas-push/` with `--push-dir`) to `.idstack/.gitignore`. |
 | `validate` | Calls `GET /api/v1/users/self` and prints `HTTP: <code>` and the first 5 lines of the body. |
 | `check-course` | Calls `GET /api/v1/courses/<course_id>` and prints the body and `HTTP: <code>`. |
-| `get` | Reads the selected course endpoint (`per_page=50`; `course` prints the first 200 lines). `outcomes` validates `--group-id` as digits (`GROUP_ID_BAD`) before calling `curl`. |
+| `get` | Reads the selected course endpoint (`per_page=50`; `course` prints the first 200 lines). `outcomes` validates `--group-id` as digits (`GROUP_ID_BAD`) before calling `curl`. The last line is `HTTP: <code>`. The exit code is 0 for each HTTP status. |
 | `push-module`, `push-page`, `push-assignment`, `push-discussion` | Reads `.idstack/canvas-push/title.txt` (and `body.html` for pages, assignments and discussions), looks up existing items by title, creates and attaches missing items, and deletes `.idstack/canvas-push/` on exit. |
 
 | Exit | Meaning |
@@ -683,4 +683,8 @@ These files are not tools. Other scripts load them.
 | File | Loaded by | Content |
 |------|-----------|---------|
 | `scripts/lib/plugin-status.sh` | `idstack-doctor` | `plugin_entry_window`, `plugin_is_enabled` and `plugin_one_folder_scope`: read the idstack entry from `claude plugin list` |
+| `scripts/lib/ste_check.py` | `idstack-ste-check`, `idstack-report-section` | The ASD-STE100 checker: word list, parsers and `check_text` |
+| `scripts/lib/manifest_lock.py` | `idstack-manifest-merge`, `idstack-migrate` | The `.manifest.lock` lock, held from read to write |
+| `scripts/lib/canvas_settings.py` | `idstack-canvas-api`, `idstack-canvas-diff` | Reads, checks and writes `.idstack/canvas.env` as text |
+| `scripts/lib/slugify.py` | `idstack-slugify`, `idstack-status` | The course-slug rule and the project-name lookup in the manifest |
 | `scripts/lib/citations.py` | `idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py`, `test/verify-references.py` | `load_refs` and `check_evidence`: read the tiers in [`evidence/references.md`](../evidence/references.md) and examine an Evidence cell. `parse_entries`: read each full entry (authors, year, title, venue, identifier, tier) |

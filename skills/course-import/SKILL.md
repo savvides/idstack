@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -1019,12 +1045,12 @@ Handle errors:
 
 ### C3. Fetch course data
 
-**SECURITY RULE: The token is only in `.idstack/canvas.env`. Only
-`scripts/idstack-canvas-api` reads `.idstack/canvas.env`, and it sends the token
-to `curl` only on stdin (`curl -q -K -`). NEVER load `.idstack/canvas.env` in
-a shell, NEVER put the token in a command argument, NEVER show the file with
-`cat`, NEVER echo the token, and NEVER write it to the manifest, the report, or
-a different file.**
+**Security rule:** The token is only in `.idstack/canvas.env`. Only
+`scripts/idstack-canvas-api` reads that file, and it sends the token to `curl`
+only on stdin (`curl -q -K -`). Never load `.idstack/canvas.env` in a shell,
+put the token in a command argument, show the file with `cat`, echo the token,
+or write it to the manifest, the report, or a different file. A person who gets
+the token can change the Canvas courses of the user.
 
 Fetch in this order (each is a separate call):
 
@@ -1157,7 +1183,7 @@ items for each endpoint). The commands do not show response headers, so idstack 
 not follow the `Link` header. If an endpoint sends exactly 50 items, note
 "Partial import: the course can have more items than the import reads."
 
-**Error handling for each call:**
+**Error handling for each call.** The last line of the output is `HTTP: <code>`:
 - 404: Skip this endpoint, note what's missing
 - 429: Wait 10 seconds, retry once. If still 429: "Canvas limits the request rate.
   Wait one minute and run `/idstack:course-import` again."
@@ -1400,11 +1426,12 @@ in Moodle."
 
 ### F2. Read the course
 
-**SECURITY RULE: The token is only in `.idstack/moodle.env`. Only
+**Security rule:** The token is only in `.idstack/moodle.env`. Only
 `scripts/idstack-moodle-import` reads it. The script sends the token only in
-the body of each request, never in a URL or a command line. NEVER show the
-file with `cat`. NEVER put the token in a command. NEVER write it to the
-manifest, the report, or a different file.**
+the body of each request, never in a URL or a command line. Never show the
+file with `cat`, put the token in a command, or write it to the manifest, the
+report, or a different file. A person who gets the token can use the Moodle
+account of the user.
 
 The script only reads. It calls the Moodle web service functions in the list
 above and changes nothing in Moodle.
@@ -1747,15 +1774,16 @@ For each section that changed, add your changes to the new section and write the
 payload file again. Then run the merge command one more time with the new value.
 If it exits with code 8 again, stop and tell the user.
 
-**CRITICAL — Manifest Integrity Rules:**
-1. PRESERVE what other skills wrote in the co-owned sections (especially
-   needs_analysis from /idstack:needs-analysis). Import ADDS to these sections, does not
-   replace them.
+**Manifest integrity rules:**
+1. Preserve what other skills wrote in the co-owned sections (especially
+   needs_analysis from /idstack:needs-analysis). Import adds to these sections and does
+   not replace them. The one exception is `learning_objectives`, when the user chose "replace."
 2. If learning_objectives already has data and the user chose "merge," combine
-   imported ILOs with existing ones (use new ILO IDs that don't conflict).
-3. Include the COMPLETE section structure from the schema below. Do not omit fields.
+   imported ILOs with existing ones (use new ILO IDs that don't conflict). If the user chose "replace,"
+   write only the imported ILOs and a new `alignment_matrix`.
+3. Include the complete section structure from the schema below. Do not omit fields.
 4. Before writing, verify each payload is valid JSON.
-5. **NEVER write the Canvas API token to the manifest, the report, or any file other than `.idstack/canvas.env`. NEVER write the Moodle token to any file other than `.idstack/moodle.env`.**
+5. Never write the Canvas API token to the manifest, the report, or any file other than `.idstack/canvas.env`. Never write the Moodle token to any file other than `.idstack/moodle.env`.
 
 **Fields populated by /idstack:course-import:**
 
@@ -1827,9 +1855,9 @@ The Markdown report follows the skeleton in `templates/report.md.tmpl` and the c
 
 `report_path` is an optional string field on every section that produces a report. It is a path relative to the project root (typically `.idstack/exports/<course-slug>/<skill>.md`). Empty string means the skill hasn't run yet, or ran in a mode that didn't produce a report. Renaming a course's `project_name` changes the slug, which moves future exports to a new folder; older folders are left in place.
 
-### Two ways to write to the manifest
+### How to write to the manifest
 
-**1. Recommended — `scripts/idstack-manifest-merge`:** write only your sections, the tool merges atomically.
+**`scripts/idstack-manifest-merge`:** write only your sections, the tool merges atomically.
 
 ```bash
 # Run this in a block that starts with your skill's own idstack resolve lines,
@@ -1842,9 +1870,9 @@ PAYLOAD
 (Skills also read this file raw, so it carries no `IDSTACK_RESOLVE` placeholder
 and no copy of the resolve lines.)
 
-The merge tool replaces only the named top-level sections, preserves every other section, updates the top-level `updated` timestamp, validates JSON on read, and rejects unknown sections. When there is no manifest, `--create` first makes one with `scripts/idstack-migrate --init`. That manifest is at the current schema version and has every top-level section, but a section can lack fields until its skill writes it. Repeat `--section`/`--payload` to write several sections in one atomic write, and use `--set project_name=<value>` for the top-level name. Use this in preference to inlining the full manifest in `Edit` operations.
+The merge tool replaces only the named top-level sections, preserves every other section, updates the top-level `updated` timestamp, validates JSON on read, and rejects unknown sections. When there is no manifest, `--create` first makes one with `scripts/idstack-migrate --init`. That manifest is at the current schema version and has every top-level section, but a section can lack fields until its skill writes it. Repeat `--section`/`--payload` to write several sections in one atomic write, and use `--set project_name=<value>` for the top-level name.
 
-**2. Fallback — manual full-manifest write:** if the merge tool is unavailable for some reason, Read the full manifest, modify only your section, Write back. Preserve all other sections verbatim. Use the full schema below as reference.
+If the merge tool is missing or shows an error, show the error to the user and stop. Do not write `.idstack/project.json` with the Write or Edit tool.
 
 ### Top-level fields
 

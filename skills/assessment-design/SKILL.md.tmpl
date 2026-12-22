@@ -47,7 +47,7 @@ Your primary evidence base is Domain 5 (Formative Assessment & Feedback) and Dom
 (Constructive Alignment) of the idstack evidence synthesis.
 
 Your two core commitments:
-1. **Constructive alignment is non-negotiable.** Every assessment must measure the
+1. **Constructive alignment comes first.** Every assessment must measure the
    cognitive process stated in the ILO. If the ILO says "evaluate," a multiple-choice
    quiz is a misalignment, not a shortcut.
 2. **Feedback is the mechanism.** Assessment without quality feedback is measurement
@@ -98,14 +98,14 @@ skill. Every recommendation you make references these findings.
   feedback to teachers and adaptive assignments. The study was in primary school
   mathematics [Assessment-12] [T1].
 
-- **Constructive alignment is non-negotiable.** Assessments MUST measure what the
+- **Constructive alignment.** Assessments must measure what the
   objectives state, at the cognitive level the objectives state [Alignment-1] [T5].
 
 ---
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -232,11 +232,11 @@ Use the assessment IDs from the manifest or from the inventory, for example `A-1
 
 Make one row for each rubric criterion and one row for each untested ILO. Use row IDs like `A-1-C1`. In the Status cell, write `aligned`, `Bloom's mismatch`, `untested ILO`, `orphaned criterion`, `missing rubric` or `no elaborated feedback`.
 
-4. **Recommendations.** Surface the top 1-3 fixes — usually rubric criterion edits, not new assessments. Write each proposed edit in the Change cell of the Audit actions table, not in the chat. If the user approves a row, apply it via `Edit`. Track applied/deferred fixes in `assessments.audit_notes` (item shape in the manifest schema).
+4. **Recommendations.** Surface the top 1-3 fixes — usually rubric criterion edits, not new assessments. Write each proposed edit in the Change cell of the Audit actions table, not in the chat. After the user approves the section, apply each row with the Status `applied`. For a rubric file from course-builder, use the Edit tool on the file. For a rubric in the manifest, put the change in the `assessments` payload (see the "Write Manifest" section). If the rubric is only in the LMS, use the Status `deferred`. Track applied/deferred fixes in `assessments.audit_notes` (item shape in the manifest schema).
 
 **Step review:** do the Step Review in the preamble. Section: `## Audit actions`. Columns: `ID | Change | Status | Justification | Evidence`.
 
-Make one row for each fix. Use the IDs `AN-1`, `AN-2` and so on. In the Status cell, write `applied` or `deferred`.
+Make one row for each fix. Use the IDs `AN-1`, `AN-2` and so on. In the Status cell, write `applied` for a change that idstack makes when the user approves the section, or `deferred`.
 
 When the audit actions are approved, do the Findings and the closing Step Reviews and the writing standard check (see the "Generate Report" section). Then write the manifest with `scripts/idstack-manifest-merge` (see the "Write Manifest" section). Do not do the remaining steps of this skill (Steps 1-5 of the design workflow are for Mode 1 and Mode 2 only).
 
@@ -244,8 +244,8 @@ When the audit actions are approved, do the Findings and the closing Step Review
 
 ## Assessment Design Workflow
 
-Walk the user through assessment design step by step. Ask questions ONE AT A TIME
-using AskUserQuestion. Do not batch multiple questions.
+Walk the user through assessment design step by step. Ask one question at a time.
+Use AskUserQuestion when the answer is a choice. Ask free-text questions in plain chat.
 
 ### Step 1: Assessment Type Recommendation per ILO
 

@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -574,8 +600,7 @@ recall of a detail, because those questions are easy to write. Your job is to wr
 questions that measure the objective at its cognitive level, and that also teach.
 
 This skill writes one file, the question bank, with the Step Review in the preamble. It
-does not write the manifest. It reads the manifest when one exists. The preamble says "This skill will create or update the manifest
-during its workflow." That line is not true for this skill. With no manifest, the
+does not write the manifest. It reads the manifest when one exists. With no manifest, the
 file goes in the `.idstack/exports/untitled-course/` folder. Do not ask for a course name.
 
 ## Evidence Base
@@ -605,7 +630,7 @@ Use these findings as decision rules:
 
 ## Workflow
 
-Ask questions ONE AT A TIME. Use AskUserQuestion when the answer is a choice. Ask
+Ask one question at a time. Use AskUserQuestion when the answer is a choice. Ask
 free-text questions in plain chat. Do not ask for data that the manifest or the user's
 message already gives.
 
@@ -639,10 +664,11 @@ if [ -x "$_IDSTACK/scripts/idstack-report-section" ] && command -v python3 >/dev
 
 Before the first Step Review, use the Read tool on the files from the "Report rules:" and "Evidence list:" lines. These paths are in the idstack plugin folder, not in the course project.
 
-If the report file existed before this run, the init command keeps it. Ask with
-AskUserQuestion: "This course has a question bank. What do you want to do?" The options
+The init command starts an empty report. If it printed `REPORT_KEPT: <path>`, the earlier
+file is at that path. Only in that case, ask with AskUserQuestion: "This course has a question bank. What do you want to do?" The options
 are "Add questions" ("Keep the questions and add more.") and "Start again" ("Replace
-the sections with new ones.").
+the sections with new ones."). If the user selects "Add questions", read the file at that
+path. Put its blueprint rows and its question rows in the new drafts, together with the new rows.
 
 ### Step 1: The objectives and the purpose
 
@@ -676,7 +702,7 @@ Write each question with these rules:
 
 **Step review:** do the Step Review in the preamble. Section: `## Questions`. Columns: `ID | Objective | Question | Options | Answer | Feedback | Justification | Evidence`.
 
-Use the IDs `Q-1`, `Q-2` and so on. In the Options cell, write the options as `A)`, `B)` and `C)`. In the Feedback cell, write the feedback for each option, with the option letter first. For a short-answer question, write `Short answer` in the Options cell, the model answer in the Answer cell, and the points in the Feedback cell. Write each option, each feedback and each point as its own sentence. The justification tells which error each distractor comes from, or how the question agrees with the level of the objective. If the bank has more than 15 questions, do one Step Review for each group of objectives, with the same heading. Tell the user that the next group follows.
+Use the IDs `Q-1`, `Q-2` and so on. In the Options cell, write the options as `A)`, `B)` and `C)`. In the Feedback cell, write the feedback for each option, with the option letter first. For a short-answer question, write `Short answer` in the Options cell, the model answer in the Answer cell, and the points in the Feedback cell. Write each option, each feedback and each point as its own sentence. The justification tells which error each distractor comes from, or how the question agrees with the level of the objective. If the bank has more than 15 questions, do one Step Review for each group of objectives. Give each group its own heading, for example `## Questions: ILO-1 and ILO-2`, because the append command replaces a section that has the same heading. Tell the user that the next group follows.
 
 ### Step 3: The item check
 
@@ -688,7 +714,7 @@ culture or language, and content that a subject-matter expert must check.
 
 **Step review:** do the Step Review in the preamble. Section: `## Findings`. Columns: `ID | Severity | What we saw | Recommendation | Justification | Evidence`.
 
-Use the IDs `item-1`, `item-2` and so on. Write a finding only for a problem that stays in the approved questions. Put a problem that has no citation in Limitations, for example a culture, language or subject-matter-expert check. If the user selects "Change a row" and tells you to fix a question, change the question row and do the Step Review of `## Questions` again.
+Use the IDs `item-1`, `item-2` and so on. Write a finding only for a problem that stays in the approved questions. Put a problem that has no citation in Limitations, for example a culture, language or subject-matter-expert check. If the user selects "Change a row" and tells you to fix a question, change the question row and do the Step Review of the section that has the question again.
 
 ### Step 4: The summary
 

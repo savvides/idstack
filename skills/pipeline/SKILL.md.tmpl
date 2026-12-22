@@ -102,13 +102,16 @@ AskUserQuestion for this, because it takes a maximum of 4 options.
 
 ### Step 3: Execute Skills in Sequence
 
-For each skill from the starting point onward:
+For each skill from the starting point onward that is not in the SKILLS_COMPLETED line.
+If the user selected a completed skill to run again, run that skill also:
 
 1. Announce: "/idstack:<skill-name> starts."
 2. Invoke the skill using the `Skill` tool with the **plugin-namespaced** skill name
    (e.g., `skill: "idstack:needs-analysis"`). Plugin skills are addressed as
    `plugin:skill` — a bare `"needs-analysis"` does not resolve in Claude Code.
-3. The skill will run its full workflow including all AskUserQuestion interactions
+3. The skill will run its full workflow including all AskUserQuestion interactions.
+   In a skill that the pipeline starts, do not give the welcome-back message, the
+   suggested next skill or the NO_PROFILE note.
 4. When the skill completes (logs to timeline), **execute Step 4 (Generate Course Dashboard) inline** to refresh `.idstack/exports/<course-slug>/index.md` against the new per-skill report. This keeps the dashboard fresh if the designer pauses partway through.
 5. Announce completion and move to next.
 
@@ -208,5 +211,5 @@ When all remaining skills have been executed:
 - **Respect the user.** If at any point the user says "stop", "pause", or "that's
   enough for now", stop the pipeline gracefully. Their progress is saved in
   timeline.jsonl and they can resume later with `/idstack:pipeline`.
-- **No quality gate yet.** Skip logic is purely completion-based. Quality-gated
-  skipping (only skip if score > threshold) is planned for a future version.
+- **Skip by completion only.** Skip a skill only because it is complete. Do not use its
+  score to decide.
