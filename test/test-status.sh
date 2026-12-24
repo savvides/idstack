@@ -279,12 +279,13 @@ check "the --readiness text obeys the writing standard in each state" \
   printf '%s\n' '{"key":"k1","insight":"First"}' 'not valid json' '{"key":"k2","insight":"Second"}' '{"key":"k3","insight":"Third"}' '[1]'
   printf '{"key":"k4","insight":"caf\351"}\n'
 } > .idstack/learnings.jsonl
-CTX_LEARNINGS="$("$STATUS" --context | sed -n '/^LEARNINGS:/,$p')"
-check "--context counts the learnings lines" "printf '%s\n' \"\$CTX_LEARNINGS\" | head -1 | tr -d '\r' | grep -qx 'LEARNINGS: 6'"
+# Windows: python3 ends each line with \r\n, and only some Git Bash tools drop the \r.
+CTX_LEARNINGS="$("$STATUS" --context | tr -d '\r' | sed -n '/^LEARNINGS:/,$p')"
+check "--context counts the learnings lines" "printf '%s\n' \"\$CTX_LEARNINGS\" | head -1 | grep -qx 'LEARNINGS: 6'"
 check "--context prints the last 3 learnings and skips a line that is not an object" \
   "[ \"\$(printf '%s\n' \"\$CTX_LEARNINGS\" | sed 1d | grep -o '\"key\": \"k[0-9]\"' | tr -dc 0-9)\" = 234 ] && ! printf '%s\n' \"\$CTX_LEARNINGS\" | grep -q '\[1\]'"
 check "--context prints the same learnings as idstack-learnings search" \
-  "[ \"\$(printf '%s\n' \"\$CTX_LEARNINGS\" | sed 1d)\" = \"\$('$REPO_ROOT/scripts/idstack-learnings' search)\" ]"
+  "[ \"\$(printf '%s\n' \"\$CTX_LEARNINGS\" | sed 1d)\" = \"\$('$REPO_ROOT/scripts/idstack-learnings' search | tr -d '\r')\" ]"
 
 echo ""
 echo "idstack-status: $PASS/$TOTAL passed, $FAIL failed"
