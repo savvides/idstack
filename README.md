@@ -1,6 +1,6 @@
 # idstack
 
-> **Status: beta (v3.11.1.0).** Skills work end-to-end and ship behind a versioned plugin, but expect rough edges and breaking changes between minor versions while we shake out the rest of the workflow with real instructional designers. See [CHANGELOG.md](CHANGELOG.md) for what's new in the current release. [Tell us what's broken or missing.](https://forms.gle/6LDgDD1M6WWyYvME8)
+> **Status: beta (v3.12.0.0).** Skills work end-to-end and ship behind a versioned plugin, but expect rough edges and breaking changes between minor versions while we shake out the rest of the workflow with real instructional designers. See [CHANGELOG.md](CHANGELOG.md) for what's new in the current release. [Tell us what's broken or missing.](https://forms.gle/6LDgDD1M6WWyYvME8)
 
 Elaborated feedback helps learners more than feedback that only marks an answer right or wrong [Assessment-10] [T1]. Meta-analyses support many principles of cognitive load theory and multimedia learning [Multimedia-9] [T1]. Constructive alignment gives a method to connect objectives, activities and assessments [Alignment-1] [T5]. The evidence exists, but most course design tools don't make it easy to apply.
 
@@ -301,7 +301,7 @@ Skill names in the diagram below are shown unprefixed to keep the columns readab
 EXISTING COURSE                           NEW COURSE
 
 /course-import                            /needs-analysis
-  IMSCC, SCORM, PDF, Word, paste, Canvas    Three-level needs assessment
+  IMSCC, SCORM, PDF, Word, paste, LMS API   Three-level needs assessment
   Quick-scan quality flags                  Is training the right intervention?
   Pre-classify objectives                   Task analysis + learner profile
         │                                          │
@@ -453,7 +453,7 @@ idstack functions as a design partner rather than an automated content generator
 
 After each step, the skill adds its output to the report at once, as a draft section with a table. Each row has a justification and a citation, except in the fact sections (for example Course information and Readiness), which have no Justification or Evidence columns. You read the table in the report file. The chat shows only a short note, a link to the draft and the question "Do you approve the <section> section?". You can approve the section, change a row or remove a row. When you approve, the draft mark goes away. If a session stops, the report keeps each section, and a section that you did not approve keeps its draft mark. The manifest gets only the rows that you approved. `scripts/idstack-report-section` does these steps and checks each citation against `evidence/references.md`.
 
-The report skeleton lives in [`templates/report.md.tmpl`](templates/report.md.tmpl). The content contract is in [`templates/report-format.md`](templates/report-format.md). Re-running a skill overwrites its report; the timeline at `.idstack/timeline.jsonl` carries the run history.
+The report skeleton lives in [`templates/report.md.tmpl`](templates/report.md.tmpl). The content contract is in [`templates/report-format.md`](templates/report-format.md). When you run a skill again, it writes a new report. idstack first copies a finished earlier report to `.idstack/prev-reports/<course-slug>/`. The timeline at `.idstack/timeline.jsonl` has the run history.
 
 Every per-course artifact — every per-skill report, the pipeline dashboard, and any LMS packages — lands in the same self-describing folder: `.idstack/exports/<course-slug>/`. The `<course-slug>` is derived from your course's `project_name` (lowercased, kebab-cased). Zip the folder to hand the whole deliverable to a stakeholder.
 
@@ -467,7 +467,7 @@ Every recommendation includes an evidence tier so you know how strong the backin
 
 | Tier | What it means | Example |
 |------|--------------|---------|
-| **T1** | Meta-analyses and randomized controlled trials | "Elaborated feedback improves learning" (Wisniewski et al., 2020) |
+| **T1** | Randomized controlled trials and meta-analyses of interventions | "Elaborated feedback improves learning" (Wisniewski et al., 2020) |
 | **T2** | Quasi-experimental studies with controls | "Students had lower working memory test scores after massed practice than after spaced practice" (Chen et al., 2018) |
 | **T3** | Systematic reviews, correlational meta-analyses | "Most needs-analysis models do not examine multiple levels" (Ferreira & Abbad, 2013) |
 | **T4** | Observational studies without comparison groups | "Courses whose designers had QM training met QM standards more often" (Zimmerman et al., 2020) |
@@ -518,7 +518,7 @@ The first time you run `/idstack:start` in a new course folder, it asks for your
 Claude Code is Anthropic's coding tool. It's available as a [desktop app, web app, and CLI](https://claude.ai/code). You type `/idstack:needs-analysis` and have a conversation. No programming required.
 
 **Can I use this with Canvas?**
-Yes. `/idstack:course-import` connects to Canvas via API or reads Canvas course exports (.imscc files). It also works with Blackboard, Moodle, and D2L through the IMS Common Cartridge format.
+Yes. `/idstack:course-import` reads a course from Canvas through its API, or reads a Canvas course export (`.imscc` file). It also reads a course from Moodle through the Moodle web services. For Blackboard, D2L and Moodle, it reads an IMS Common Cartridge file.
 
 **Can I use this with Articulate Rise?**
 Yes. Export your Rise course as a PDF (hover over the course card > `...` > Download as PDF), then run `/idstack:course-import` and choose "PDF or Word file." Give it the file path and it reads the PDF directly, extracts the course structure, and maps it to the project manifest. From there, every skill works: quality review, accessibility audit, red team, everything. Note: interactive elements like Storyline blocks and flashcards don't render in PDFs, but course structure, objectives, and assessment descriptions come through fine.
@@ -533,7 +533,7 @@ Run `<your idstack clone>/scripts/idstack-status` in your course folder for the 
 Yes, python3 3.9 or later. Each skill that produces results (all skills except `/idstack:start`, `/idstack:pipeline` and `/idstack:learn`) uses it to save those results to the project manifest. The status dashboard, learnings and timeline use it too. macOS and most Linux systems already have it. Run `scripts/idstack-doctor` to check; it reports a missing or older python3 as a problem.
 
 **Is my data safe?**
-idstack runs locally on your machine. Course data stays in your project folder (`.idstack/project.json`). Session history (`.idstack/timeline.jsonl`) and learnings (`.idstack/learnings.jsonl`) are also local. In the Claude Code plugin, course data reaches external servers only when you explicitly invoke integration skills (such as Canvas API calls via `/idstack:course-import` or `/idstack:course-export`, or Moodle web service calls through `/idstack:course-import`). `/idstack:red-team` also searches the web for newer research on the studies that your course cites. The search terms are about the studies, not your course text. Your Canvas token stays in `.idstack/canvas.env` and your Moodle token in `.idstack/moodle.env` in your course folder. Only you can read these files, and git ignores them. Delete the file when you are done. The Chrome extension sends page text to Google's API when you run an audit with your own API key saved; see [PRIVACY.md](PRIVACY.md). Claude Code's own privacy policy applies to the AI conversation.
+idstack runs locally on your machine. Course data stays in your project folder (`.idstack/project.json`). Session history (`.idstack/timeline.jsonl`) and learnings (`.idstack/learnings.jsonl`) are also local. In the Claude Code plugin, course data reaches external servers only when you explicitly invoke integration skills (such as Canvas API calls via `/idstack:course-import` or `/idstack:course-export`, or Moodle web service calls through `/idstack:course-import`). `/idstack:red-team` also searches the web for newer research on the studies that your course cites. The search terms are about the studies, not your course text. Your Canvas token stays in `.idstack/canvas.env` and your Moodle token in `.idstack/moodle.env` in your course folder. Git ignores these files. On macOS and Linux, only you can read them. On Windows, they have the permissions of their folder. Delete the file when you are done. The Chrome extension sends page text to Google's API when you run an audit with your own API key saved; see [PRIVACY.md](PRIVACY.md). Claude Code's own privacy policy applies to the AI conversation.
 
 **Can I edit the project manifest directly?**
 You can, but let the skills manage it. If you do edit it, keep the JSON valid.
@@ -571,7 +571,7 @@ claude plugin marketplace remove idstack
 rm -rf ~/.idstack
 ```
 
-The `~/.idstack` folder holds your experience level (`profile.yaml`) and the learnings that you promoted to all projects (`global/learnings.jsonl`). The last command deletes them. The `.idstack/` folder in each course folder is different. It holds the manifest, the reports and the Canvas token file of that course, and these commands do not delete it. If you installed from a clone, you can also delete the clone.
+The `~/.idstack` folder holds your experience level (`profile.yaml`) and the learnings that you promoted to all projects (`global/learnings.jsonl`). The last command deletes them. The `.idstack/` folder in each course folder is different. It holds the manifest, the reports and the Canvas and Moodle token files of that course, and these commands do not delete it. If you installed from a clone, you can also delete the clone.
 
 **How do I request a feature or report a bug?**
 [Fill out this form](https://forms.gle/6LDgDD1M6WWyYvME8). No GitHub account needed. If you have a GitHub account, you can also [open an issue](https://github.com/savvides/idstack/issues).

@@ -6,7 +6,7 @@ The skills call these tools through `$_IDSTACK/scripts/<tool>`. The snippet in [
 
 To run a tool yourself, go to the course folder and type `<your idstack clone>/scripts/<tool>`. The course tools read and write `.idstack/` in the current folder. `./setup`, `idstack-doctor`, `idstack-gen-skills` and `package-extension.sh` act on the clone, from any folder. In the synopses and examples, `scripts/` is `<your idstack clone>/scripts/`.
 
-Requirements: bash and python3 3.9 or later. `package-extension.sh` also needs `node` and `zip`.
+Requirements: bash and python3 3.9 or later. `idstack-canvas-api` and `idstack-canvas-diff` also need `curl`. `package-extension.sh` also needs `node` and `zip`.
 
 | Tool | Purpose | Who calls it |
 |------|---------|--------------|
@@ -683,4 +683,8 @@ These files are not tools. Other scripts load them.
 | File | Loaded by | Content |
 |------|-----------|---------|
 | `scripts/lib/plugin-status.sh` | `idstack-doctor` | `plugin_entry_window`, `plugin_is_enabled` and `plugin_one_folder_scope`: read the idstack entry from `claude plugin list` |
+| `scripts/lib/canvas_settings.py` | `idstack-canvas-api`, `idstack-canvas-diff` | Reads, checks and writes `.idstack/canvas.env` as text |
+| `scripts/lib/manifest_lock.py` | `idstack-manifest-merge`, `idstack-migrate` | The lock on `.idstack/.manifest.lock` |
+| `scripts/lib/slugify.py` | `idstack-slugify`, `idstack-status` | Makes the course slug from a name or from the manifest |
+| `scripts/lib/ste_check.py` | `idstack-ste-check`, `idstack-report-section` | The writing-rule checker |
 | `scripts/lib/citations.py` | `idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py`, `test/verify-references.py` | `load_refs` and `check_evidence`: read the tiers in [`evidence/references.md`](../evidence/references.md) and examine an Evidence cell. `parse_entries`: read each full entry (authors, year, title, venue, identifier, tier) |
