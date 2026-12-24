@@ -446,7 +446,7 @@ scripts/idstack-canvas-api push-discussion --module-id=<id>
 
 | Subcommand | Effect |
 |------------|--------|
-| `setup` | Validates the URL and course ID, writes `.idstack/canvas.env` (mode `0600`) while keeping only a valid existing token, and adds `canvas.env` (and `canvas-push/` with `--push-dir`) to `.idstack/.gitignore`. |
+| `setup` | Validates the URL and course ID, writes `.idstack/canvas.env` (mode `0600`) while keeping only a valid existing token, and adds `canvas.env` (and `canvas-push/` with `--push-dir`) to `.idstack/.gitignore`. If the existing token has a space, a quotation mark, a backslash or an invalid character, `setup` clears it, prints `CANVAS_TOKEN_BAD` on stderr as a warning and exits 0. Add the token to the file again. |
 | `validate` | Calls `GET /api/v1/users/self` and prints `HTTP: <code>` and the first 5 lines of the body. |
 | `check-course` | Calls `GET /api/v1/courses/<course_id>` and prints the body and `HTTP: <code>`. |
 | `get` | Reads the selected course endpoint (`per_page=50`; `course` prints the first 200 lines). `outcomes` validates `--group-id` as digits (`GROUP_ID_BAD`) before calling `curl`. The last line is `HTTP: <code>`. The exit code is 0 for each HTTP status. |
@@ -497,7 +497,7 @@ Canvas JSON can contain a lone surrogate, for example `"\ud800"`. The hash keeps
 
 Before it reads its inputs, each run of `diff` or `snapshot` deletes each `canvas-sync-dry-run.md` in `.idstack/exports/*/` and prints `REPORT_REMOVED: <report>`. Thus an old report cannot look like the result of a failed run or of an old baseline.
 
-Files: reads `.idstack/canvas.env`, `.idstack/project.json` (for `{"ilo": ...}` sources and the course slug) and `.idstack/canvas-baseline.json`. Writes through a tempfile in the folder of the real file and a rename. Runs `scripts/idstack-slugify --from-manifest`. Limit: each list reads one page (`per_page=100`) and does not follow the `Link` header. An item after the first page has no baseline, so `diff` marks it `NO BASELINE`.
+Files: reads `.idstack/canvas.env`, `.idstack/project.json` (for `{"ilo": ...}` sources and the course slug) and `.idstack/canvas-baseline.json`. Writes through a tempfile in the folder of the real file and a rename. Gets the slug from `scripts/lib/slugify.py`. Limit: each list reads one page (`per_page=100`) and does not follow the `Link` header. An item after the first page has no baseline, so `diff` marks it `NO BASELINE`.
 
 ## idstack-ste-check
 
@@ -686,5 +686,6 @@ These files are not tools. Other scripts load them.
 | `scripts/lib/ste_check.py` | `idstack-ste-check`, `idstack-report-section` | The ASD-STE100 checker: word list, parsers and `check_text` |
 | `scripts/lib/manifest_lock.py` | `idstack-manifest-merge`, `idstack-migrate` | The `.manifest.lock` lock, held from read to write |
 | `scripts/lib/canvas_settings.py` | `idstack-canvas-api`, `idstack-canvas-diff` | Reads, checks and writes `.idstack/canvas.env` as text |
-| `scripts/lib/slugify.py` | `idstack-slugify`, `idstack-status` | The course-slug rule and the project-name lookup in the manifest |
+| `scripts/lib/slugify.py` | `idstack-slugify`, `idstack-status`, `idstack-canvas-diff` | The course-slug rule and the project-name lookup in the manifest |
+| `scripts/lib/learnings.py` | `idstack-learnings`, `idstack-status` | `read_lines` and `matching`: read a learnings file and select its records |
 | `scripts/lib/citations.py` | `idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py`, `test/verify-references.py` | `load_refs` and `check_evidence`: read the tiers in [`evidence/references.md`](../evidence/references.md) and examine an Evidence cell. `parse_entries`: read each full entry (authors, year, title, venue, identifier, tier) |

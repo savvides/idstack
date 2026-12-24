@@ -25,8 +25,6 @@ function validateCanvasOrigin(origin, courseId) {
     !parsed ||
     parsed.protocol !== 'https:' ||
     parsed.origin !== origin ||
-    parsed.username !== '' ||
-    parsed.password !== '' ||
     typeof courseId !== 'string' ||
     !/^\d+$/.test(courseId)
   ) {
@@ -42,7 +40,6 @@ function validateNextAssignmentsUrl(rawNext, origin, courseId) {
   const expectedPath = `/api/v1/courses/${courseId}/assignments`;
   if (
     !parsed ||
-    parsed.protocol !== 'https:' ||
     parsed.origin !== origin ||
     parsed.username !== '' ||
     parsed.password !== '' ||
@@ -53,6 +50,16 @@ function validateNextAssignmentsUrl(rawNext, origin, courseId) {
   return parsed.href;
 }
 
+// redirect: 'error' keeps the Canvas cookies on this course. fetch rejects a blocked
+// redirect and a lost connection with the same TypeError, so one message covers the two.
+async function canvasGet(fetchImpl, url) {
+  try {
+    return await fetchImpl(url, { credentials: 'include', redirect: 'error' });
+  } catch (cause) {
+    throw new Error('idstack cannot read this course from Canvas. Canvas sent idstack to a different address, or the connection failed. Make sure that you are signed in to Canvas, then try the audit again.', { cause });
+  }
+}
+
 export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
   if (!origin || !courseId) {
     throw new Error('A course audit must have a Canvas origin and a courseId.');
@@ -61,7 +68,7 @@ export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
 
   // 1. Fetch Course details & syllabus
   const courseUrl = `${origin}/api/v1/courses/${courseId}?include[]=syllabus_body`;
-  const courseRes = await fetchImpl(courseUrl, { credentials: 'include', redirect: 'error' });
+  const courseRes = await canvasGet(fetchImpl, courseUrl);
   if (!courseRes.ok) {
     throw new Error(`idstack cannot get the Canvas course information (${courseRes.status}).`);
   }
@@ -76,7 +83,7 @@ export async function crawlCanvasCourse(origin, courseId, fetchImpl = fetch) {
     if (page > MAX_ASSIGNMENT_PAGES) {
       throw new Error(`This course has more than ${assignments.length} assignments. The full-course audit cannot read that many. Audit the assignment pages one at a time.`);
     }
-    const assignRes = await fetchImpl(assignmentsUrl, { credentials: 'include', redirect: 'error' });
+    const assignRes = await canvasGet(fetchImpl, assignmentsUrl);
     if (!assignRes.ok) {
       throw new Error(`idstack cannot get the Canvas assignments (${assignRes.status}).`);
     }
