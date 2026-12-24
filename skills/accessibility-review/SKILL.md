@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -609,8 +635,8 @@ The shared preamble above already ran the manifest existence check
 
 - Check which sections are populated. This skill benefits most from `learning_objectives`,
   `assessments`, and `course_content` data.
-- If no manifest: this skill works standalone. Gather course information through
-  AskUserQuestion. At the end, the merge call makes the manifest
+- If no manifest: this skill works standalone. Gather the course information
+  as Step 1 tells. At the end, the merge call makes the manifest
   (`--create`, see Write Manifest).
 
 ---
@@ -674,13 +700,13 @@ subagents instead of running Steps 2-3 sequentially.
 
 **Launch 2 agents in a single message:**
 
-1. **WCAG 2.1 AA Audit** — "You are an accessibility compliance auditor. Given this course data: [paste course info from Step 1]. Audit against WCAG 2.1 AA: Perceivable (1.1.1 alt text, 1.2 time-based media, 1.3 adaptable structure, 1.4 distinguishable color/contrast), Operable (2.1 keyboard, 2.2 timing, 2.3 seizures, 2.4 navigation), Understandable (3.1 readable, 3.2 predictable, 3.3 input assistance), Robust (4.1 compatibility). For each violation found, report: guideline number, severity (Critical/Warning), specific issue, remediation with example."
+1. **WCAG 2.1 AA Audit** — "You are an accessibility compliance auditor. Given this course data: [paste course info from Step 1]. Audit against WCAG 2.1 AA: Perceivable (1.1.1 alt text, 1.2 time-based media, 1.3 adaptable structure, 1.4 distinguishable color/contrast), Operable (2.1 keyboard, 2.2 timing, 2.3 seizures, 2.4 navigation), Understandable (3.1 readable, 3.2 predictable, 3.3 input assistance), Robust (4.1 compatibility). Return one table with the columns `ID | Guideline | Level | Status | What we saw` and one row for each criterion that applies to the course. Write the Status as `Met` or `Not met`. If the course data does not show if a criterion is met, do not put it in the table. List it after the table. After the table, give a remediation with an example for each `Not met` row."
 
-2. **UDL 3.0 Enhancement Review** — "You are a Universal Design for Learning specialist. Given this course data: [paste course info from Step 1]. Review against UDL 3.0 three principles: (1) Multiple Means of Engagement (welcoming interests and identities, sustaining effort and persistence, emotional capacity), (2) Multiple Means of Representation (perception, language and symbols, building knowledge), (3) Multiple Means of Action & Expression (interaction, expression and communication, strategy development). For each checkpoint, evaluate status (Met/Partially/Not Met) and recommend improvements."
+2. **UDL 3.0 Enhancement Review** — "You are a Universal Design for Learning specialist. Given this course data: [paste course info from Step 1]. Review against UDL 3.0 three principles: (1) Multiple Means of Engagement (welcoming interests and identities, sustaining effort and persistence, emotional capacity), (2) Multiple Means of Representation (perception, language and symbols, building knowledge), (3) Multiple Means of Action & Expression (interaction, expression and communication, strategy development). For each checkpoint, evaluate the status (`Met`, `Partially met` or `Not met`) and recommend improvements."
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble in each agent prompt. The agents cannot see the preamble.
 
-**After both agents return:** Use the WCAG result for the Step Review of Step 2. Use the UDL result for the Step Review of Step 3.
+**When you have the results of both agents:** Use the WCAG result for the Step Review of Step 2. Use the UDL result for the Step Review of Step 3. Put each criterion that the agent could not examine in Limitations.
 
 **If an agent fails or returns nothing:** Run its step (Step 2 or Step 3) yourself as written below.
 
@@ -811,7 +837,7 @@ For each violation found, provide:
 - Evidence citation
 
 **Step review:** do the Step Review in the preamble. Section: `## WCAG 2.1 AA audit`. Columns: `ID | Guideline | Level | Status | What we saw | Justification | Evidence`.
-Write one row for each criterion that applies to the course. Write the Status as `Met` or `Not met`. In the Evidence cell, use the citation that this step gives for the criterion.
+Write one row for each criterion that applies to the course. Write the Status as `Met` or `Not met`. If the course data does not show if a criterion is met, do not write a row for it. Put it in Limitations. In the Evidence cell, use the citation that this step gives for the criterion.
 
 ### Step 3: UDL Guidelines 3.0 Enhancement Review (Tier 2: Recommended changes)
 

@@ -104,7 +104,7 @@ cd idstack
 ./setup
 ```
 
-`./setup` registers the repo as a Claude Code plugin marketplace and installs it. Restart Claude Code if it was already running — plugins load at session start. You should see `/idstack:<skill>` commands in the slash picker.
+`./setup` registers the repo as a Claude Code plugin marketplace and installs it. If Claude Code was already running, type `/reload-plugins` or start a new session. You should see `/idstack:<skill>` commands in the slash picker.
 
 ### Alternative install methods
 
@@ -164,8 +164,8 @@ Setup installs idstack (scope: user)...
 
 Setup installed idstack in Claude Code (scope: user).
 
-  If Claude Code is open, close it and open it again.
-  Claude Code reads plugins only when a session starts.
+  If Claude Code is open, type /reload-plugins in the session, or start a new session.
+  Then Claude Code loads the idstack skills.
 
   To use a skill, run /idstack:<skill>
 
@@ -204,7 +204,7 @@ You can use idstack in the Code tab of the [Claude desktop app](https://claude.a
    /plugin marketplace update idstack
    ```
 4. Click **+** next to the message box, then **Add plugins**. Select **idstack** and install it.
-5. Start a new session. Select the course folder again with the folder button. Claude Code loads a plugin only when a session starts.
+5. Start a new session. Select the course folder again with the folder button.
 6. Type `/idstack:start` and press Return. idstack checks your setup, then asks how you want to start.
 
 Each skill that writes a report gives you a link to it. Click the link to open the report in the app.
@@ -544,7 +544,7 @@ Update manually. idstack does not tell you when a new version is available.
 - If you installed in the Claude desktop app (or with `/plugin marketplace add`): run these commands in a terminal: `claude plugin marketplace update idstack`, then `claude plugin update idstack@idstack`.
 - If you downloaded ZIP: download the latest version and run `./setup` again.
 
-Then start a new session. Claude Code loads a plugin only when a session starts.
+Then start a new session, or type `/reload-plugins` in an open session.
 
 If the new skills do not show after an update, remove idstack and install it again. Claude Code keeps the old files when the version number does not change:
 
@@ -581,7 +581,7 @@ idstack itself is just text files. But it runs inside Claude Code, which require
 
 ## Troubleshooting
 
-**Skill not showing up?** Claude Code loads skills at session start. If you installed while Claude Code was running, restart it (close and reopen). If that doesn't help, run setup again:
+**Skill not showing up?** If you installed while Claude Code was running, type `/reload-plugins` or start a new session. If that doesn't help, run setup again:
 ```bash
 cd <your idstack clone> && ./setup
 ```
@@ -592,7 +592,7 @@ cd <your idstack clone> && ./setup
 
 **Moodle import says the token was not accepted?** In Moodle, open Preferences -> Security keys, reset the key for "Moodle mobile web service" and paste the new key into `.idstack/moodle.env`. If you see no key there, ask your Moodle administrator for a web service token. The mobile key cannot read rubrics and marking guides. `/idstack:course-import` tells you which functions to ask your administrator for.
 
-**Claude says it can't find idstack skills?** Make sure you've run `./setup` after cloning. Setup registers the repo as a plugin marketplace and installs it so Claude Code discovers the namespaced `/idstack:<skill>` commands. Restart Claude Code after install — plugins load at session start.
+**Claude says it can't find idstack skills?** Make sure you've run `./setup` after cloning. Setup registers the repo as a plugin marketplace and installs it so Claude Code discovers the namespaced `/idstack:<skill>` commands. After the install, type `/reload-plugins` or start a new session.
 
 **Upgrading from v2.0?** v2.0 installed under `~/.claude/skills/idstack`, which only exposed `/idstack` (the dispatcher) — never the 11 namespaced sub-skills. Remove the old install, then clone fresh and run setup: `rm -rf ~/.claude/skills/idstack && git clone https://github.com/savvides/idstack.git && cd idstack && ./setup`. Setup no longer removes old installs for you; the CHANGELOG lists every path an older install can leave behind.
 

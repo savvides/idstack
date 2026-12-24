@@ -232,6 +232,17 @@ def check_developer_surfaces(root, problems):
                 if not os.path.isfile(os.path.join(root, ref)):
                     problems.append("CLAUDE.md references missing test file: %s" % ref)
 
+            for ref in sorted(set(re.findall(r"\.claude/rules/[a-z-]+\.md", content))):
+                rule = os.path.join(root, ref)
+                if not os.path.isfile(rule):
+                    problems.append("CLAUDE.md references missing rule file: %s" % ref)
+                    continue
+                with open(rule, "r", encoding="utf-8") as rf:
+                    rule_refs = re.findall(r"\btest/[a-zA-Z0-9_-]+\.(?:sh|py|js)\b", rf.read())
+                for test_ref in sorted(set(rule_refs)):
+                    if not os.path.isfile(os.path.join(root, test_ref)):
+                        problems.append("%s references missing test file: %s" % (ref, test_ref))
+
     contributing_md = os.path.join(root, "CONTRIBUTING.md")
     if os.path.isfile(contributing_md):
         with open(contributing_md, "r", encoding="utf-8") as f:

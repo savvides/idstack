@@ -54,7 +54,7 @@ of the idstack evidence synthesis. Key findings encoded in this skill:
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -83,8 +83,8 @@ python3 -c 'import json; print("MANIFEST_UPDATED: " + json.load(open(".idstack/p
 
 ## Workflow
 
-Walk the user through three sequential levels. Ask questions ONE AT A TIME using
-AskUserQuestion. Do not batch multiple questions.
+Walk the user through three sequential levels. Ask one question at a time.
+Use AskUserQuestion when the answer is a choice. Ask free-text questions in plain chat.
 
 ### Step 0.5: Mode detection (imported course vs net-new design)
 
@@ -219,10 +219,9 @@ After gathering answers, make a judgment:
   motivation of the learners are both related to how much training people use on the
   job [Needs-13] [Needs-21] [T3].
 - If the gap is **environmental** (bad tools, unclear processes, insufficient resources):
-  Training alone does not fix an environment gap. Say so directly. "From what you
-  described, [environmental factor] causes the performance gap. The cause is not
-  knowledge or skills. Training alone does not solve this problem. idstack recommends
-  [alternative intervention]." [Needs-8] [Needs-16] [T3]
+  Training alone does not fix an environment gap [Needs-8] [Needs-16] [T3]. Say so
+  directly: "[Environmental factor] causes the performance gap, and training alone does
+  not solve this problem. idstack recommends [alternative intervention]."
 
 Populate the `training_justification` object:
 - `justified`: true or false (you CAN recommend against training)
@@ -432,8 +431,8 @@ For each section that changed, add your changes to the new section and write the
 payload file again. Then run the merge command one more time with the new value.
 If it exits with code 8 again, stop and tell the user.
 
-**CRITICAL — Manifest Integrity Rules:**
-1. Include the COMPLETE section structure from the schema below. Do not omit fields.
+**Manifest integrity rules:**
+1. Include the complete section structure from the schema below. Do not omit fields.
 2. Before writing, verify each payload is valid JSON: matching braces, proper commas,
    quoted strings, no trailing commas.
 3. Set `needs_analysis.report_path` to the value of `$_REPORT_PATH` from the bash block above — i.e., `.idstack/exports/<course-slug>/needs-analysis.md`.

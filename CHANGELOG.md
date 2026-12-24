@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The skills agree with Claude Code 2.1 and Opus 5.6.** After Claude Code compacts a long conversation, a skill reads its own file again and continues from the last completed step. Before, only the start of the skill stayed, and the workflow steps were lost. The skills now wait for the completion message of a sub-agent that runs in the background. They no longer say that a sub-agent cannot start its own sub-agents. Most rules in capital letters are now normal sentences, some with the reason. The token rules have the same limits as before.
+- **`CLAUDE.md` is shorter.** The details for skills, scripts, tests, evidence and releases are now in `.claude/rules/`. Claude Code loads each file only when it works on the related files.
+- **You can type `/reload-plugins` after an install.** Claude Code then loads the skills in the open session. `./setup` and the README now tell this.
+
+### Fixed
+
+- **Skills no longer lose approved work.** A question bank or a storyboard with several groups keeps each group in the report. Before, each group replaced the group before it. "Add questions" and "Change the storyboard" now read the earlier file. When `/idstack:course-builder` adds a file to a course, the manifest keeps the files of the earlier runs.
+- **`/idstack:course-import` can tell a Canvas error from an empty course.** `scripts/idstack-canvas-api get` now prints `HTTP: <code>` as its last line. Before, a 404 or a 429 looked like a course with no items.
+- **`/idstack:pipeline` skips each completed skill, also after the starting point.** It also no longer gives the welcome-back message in each skill.
+- **An accessibility report has no guessed `Met` rows.** The WCAG sub-agent now gives a status for each criterion that it examined. The other criteria go in Limitations.
+- **A stopped export is marked as stopped.** `/idstack:course-export` used the normal finish command, so a failed export looked complete.
+- **Instructions in the skills agree with each other.** Examples: no text permits a direct edit of the manifest, except the repair in `/idstack:start`. The alignment questions come before the sub-agents start. The red-team sub-agents get the course inputs and the evidence list.
+
 ## v3.12.0.0 (2026-12-21)
 
 Each reference now has a DOI, an ISBN or a URL. The claims in the skills agree with the papers that they cite. `/idstack:course-import` can read a course from Moodle, and a dry run shows what a push to Canvas changes. idstack works in Git Bash on Windows. The skills treat course text as data, and they no longer put it in the text of a shell command. The Canvas token goes only to your Canvas host.

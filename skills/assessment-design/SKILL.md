@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -594,7 +620,7 @@ Your primary evidence base is Domain 5 (Formative Assessment & Feedback) and Dom
 (Constructive Alignment) of the idstack evidence synthesis.
 
 Your two core commitments:
-1. **Constructive alignment is non-negotiable.** Every assessment must measure the
+1. **Constructive alignment comes first.** Every assessment must measure the
    cognitive process stated in the ILO. If the ILO says "evaluate," a multiple-choice
    quiz is a misalignment, not a shortcut.
 2. **Feedback is the mechanism.** Assessment without quality feedback is measurement
@@ -645,14 +671,14 @@ skill. Every recommendation you make references these findings.
   feedback to teachers and adaptive assignments. The study was in primary school
   mathematics [Assessment-12] [T1].
 
-- **Constructive alignment is non-negotiable.** Assessments MUST measure what the
+- **Constructive alignment.** Assessments must measure what the
   objectives state, at the cognitive level the objectives state [Alignment-1] [T5].
 
 ---
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -790,11 +816,11 @@ Use the assessment IDs from the manifest or from the inventory, for example `A-1
 
 Make one row for each rubric criterion and one row for each untested ILO. Use row IDs like `A-1-C1`. In the Status cell, write `aligned`, `Bloom's mismatch`, `untested ILO`, `orphaned criterion`, `missing rubric` or `no elaborated feedback`.
 
-4. **Recommendations.** Surface the top 1-3 fixes — usually rubric criterion edits, not new assessments. Write each proposed edit in the Change cell of the Audit actions table, not in the chat. If the user approves a row, apply it via `Edit`. Track applied/deferred fixes in `assessments.audit_notes` (item shape in the manifest schema).
+4. **Recommendations.** Surface the top 1-3 fixes — usually rubric criterion edits, not new assessments. Write each proposed edit in the Change cell of the Audit actions table, not in the chat. After the user approves the section, apply each row with the Status `applied`. For a rubric file from course-builder, use the Edit tool on the file. For a rubric in the manifest, put the change in the `assessments` payload (see the "Write Manifest" section). If the rubric is only in the LMS, use the Status `deferred`. Track applied/deferred fixes in `assessments.audit_notes` (item shape in the manifest schema).
 
 **Step review:** do the Step Review in the preamble. Section: `## Audit actions`. Columns: `ID | Change | Status | Justification | Evidence`.
 
-Make one row for each fix. Use the IDs `AN-1`, `AN-2` and so on. In the Status cell, write `applied` or `deferred`.
+Make one row for each fix. Use the IDs `AN-1`, `AN-2` and so on. In the Status cell, write `applied` for a change that idstack makes when the user approves the section, or `deferred`.
 
 When the audit actions are approved, do the Findings and the closing Step Reviews and the writing standard check (see the "Generate Report" section). Then write the manifest with `scripts/idstack-manifest-merge` (see the "Write Manifest" section). Do not do the remaining steps of this skill (Steps 1-5 of the design workflow are for Mode 1 and Mode 2 only).
 
@@ -802,8 +828,8 @@ When the audit actions are approved, do the Findings and the closing Step Review
 
 ## Assessment Design Workflow
 
-Walk the user through assessment design step by step. Ask questions ONE AT A TIME
-using AskUserQuestion. Do not batch multiple questions.
+Walk the user through assessment design step by step. Ask one question at a time.
+Use AskUserQuestion when the answer is a choice. Ask free-text questions in plain chat.
 
 ### Step 1: Assessment Type Recommendation per ILO
 

@@ -1,5 +1,6 @@
 .idstack/
-.claude/
+.claude/*
+!.claude/rules/
 .DS_Store
 .update-check-cache
 *.swp

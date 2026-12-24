@@ -89,8 +89,8 @@ else
 fi
 
 echo ""
-echo "  If Claude Code is open, close it and open it again."
-echo "  Claude Code reads plugins only when a session starts."
+echo "  If Claude Code is open, type /reload-plugins in the session, or start a new session."
+echo "  Then Claude Code loads the idstack skills."
 echo ""
 echo "  To use a skill, run /idstack:<skill>"
 echo ""
