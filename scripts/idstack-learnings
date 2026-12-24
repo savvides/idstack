@@ -35,7 +35,8 @@ LOCAL=".idstack/learnings.jsonl"
 GLOBAL_DIR="$HOME/.idstack/global"
 GLOBAL="$GLOBAL_DIR/learnings.jsonl"
 # Windows: Git Bash does not convert a path with a quote or a space for the native python3 (#136).
-command -v cygpath >/dev/null 2>&1 && GLOBAL=$(cygpath -m "$GLOBAL")
+_SELF="$0"
+command -v cygpath >/dev/null 2>&1 && { GLOBAL=$(cygpath -m "$GLOBAL"); _SELF=$(cygpath -m "$_SELF"); }
 
 usage() {
   echo "Usage: idstack-learnings log '<json>' | search [--limit N] [--type T] [--keyword K] [--cross-project] | delete <key> | promote <key> | -h|--help" >&2
@@ -45,7 +46,7 @@ usage() {
 # The paths go in through the environment, not spliced into the source, so a
 # $HOME with a quote in it cannot break the program.
 learnings_py() {
-  LOCAL="$LOCAL" GLOBAL="$GLOBAL" python3 - "$@" <<'PY'
+  LOCAL="$LOCAL" GLOBAL="$GLOBAL" IDSTACK_SELF="$_SELF" python3 -B - "$@" <<'PY'
 import json, os, shutil, sys, tempfile, time
 
 LOCAL = os.environ["LOCAL"]
@@ -84,7 +85,9 @@ if cmd == "log":
         pass
 
 elif cmd == "search":
-    type_filter, keyword, limit, sources = args[0], args[1].lower(), args[2], args[3:]
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ["IDSTACK_SELF"])), "lib"))
+    import learnings
+    type_filter, keyword, limit, sources = args[0], args[1], args[2], args[3:]
     try:
         limit = int(limit)
     except ValueError:
@@ -93,21 +96,13 @@ elif cmd == "search":
     matches = []
     for src in sources:
         try:
-            lines = read_lines(src)
-        except Exception:
+            lines = learnings.read_lines(src)
+        except OSError:
             continue
-        for line in lines:
-            try:
-                d = json.loads(line)
-                if type_filter and d.get("type") != type_filter:
-                    continue
-                if keyword and keyword not in ((d.get("insight") or "") + " " + (d.get("key") or "")).lower():
-                    continue
-                if src == GLOBAL:
-                    d["_source"] = "global"
-                matches.append(json.dumps(d))
-            except Exception:
-                pass
+        for d in learnings.matching(lines, type_filter, keyword):
+            if src == GLOBAL:
+                d["_source"] = "global"
+            matches.append(json.dumps(d))
     # Local learnings come last in sources, so matches[-limit:] gives local
     # precedence, backfilled by global.
     for m in matches[-limit:]:
