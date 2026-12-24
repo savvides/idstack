@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** November 2, 2026
+**Last updated:** December 21, 2026
 
 ## What idstack collects
 
@@ -15,6 +15,8 @@ All course data stays on your machine, in your project directory:
 - `.idstack/learnings.jsonl` — project-specific discoveries
 - `.idstack/course-content/` — generated course files
 - `.idstack/exports/<course-slug>/` — the Markdown reports, the course dashboard and the LMS packages
+- `.idstack/prev-reports/` — a copy of the earlier finished report of each skill
+- `.idstack/canvas-baseline.json` — the titles of your Canvas pages, assignments and outcomes, and a hash of each text, when you run `scripts/idstack-canvas-diff snapshot`
 - `.idstack/import/` — the text that `/idstack:course-import` takes from a Word file
 - While `/idstack:course-import` reads an IMS Common Cartridge or a SCORM package, it unpacks the package into a temporary folder that your system makes, outside the project directory. The skill deletes that folder when the import step ends.
 - `.idstack/canvas.env` — your Canvas URL, course ID and access token, when you use the Canvas API (see below)
@@ -26,20 +28,21 @@ Designer profile and cross-project learnings are stored locally:
 - `~/.idstack/profile.yaml` — your experience level preference
 - `~/.idstack/global/learnings.jsonl` — learnings promoted across projects
 
-idstack adds no analytics, no tracking, and no telemetry. In the Claude Code plugin, three things can reach the network, all listed under Third-party services below: the Canvas API calls made by `/idstack:course-import` and `/idstack:course-export`, the Moodle web service calls made by `/idstack:course-import`, and the citation currency check in `/idstack:red-team`. idstack does not check for updates.
+idstack adds no analytics, no tracking, and no telemetry. In the Claude Code plugin, four things can reach the network, all listed under Third-party services below: the Canvas API calls made by `/idstack:course-import` and `/idstack:course-export`, the Canvas API calls made by `scripts/idstack-canvas-diff`, the Moodle web service calls made by `/idstack:course-import`, and the citation currency check in `/idstack:red-team`. idstack does not check for updates.
 
 ## Third-party services
 
 idstack runs inside Claude Code, which is operated by Anthropic. Your conversation with Claude Code is subject to [Anthropic's privacy policy](https://www.anthropic.com/privacy). idstack itself does not add any data collection beyond what Claude Code already does.
 
-**Canvas API.** Two skills talk to the Canvas instance you point them at, using the access token you supply:
+**Canvas API.** Two skills and one script talk to the Canvas instance you point them at, using the access token you supply:
 
 - `/idstack:course-import` **downloads** your course data from Canvas.
 - `/idstack:course-export` **uploads** generated course content to Canvas — modules, pages, assignments, and discussions are POSTed to your Canvas instance so they appear in the course.
+- `scripts/idstack-canvas-diff` **downloads** the pages, assignments and outcomes of your course, and changes nothing in Canvas. No skill runs it.
 
-Both run only when you invoke that skill and give it the Canvas URL and course ID. `/idstack:course-export` also changes Canvas only after you approve its export plan. You paste your token into `.idstack/canvas.env` in your course folder, not into the chat. idstack makes that file readable only by you and adds it to `.idstack/.gitignore`, so git does not add it. The token is used for those API calls and is not sent anywhere else. When you are done, delete the file or revoke the token in Canvas. The receiving Canvas instance is your institution's, not ours.
+Each runs only when you start it and give it the Canvas URL and course ID. `/idstack:course-export` also changes Canvas only after you approve its export plan. You paste your token into `.idstack/canvas.env` in your course folder, not into the chat. On macOS and Linux, idstack makes that file readable only by you. On Windows, the file has the permissions of its folder. idstack also adds the file to `.idstack/.gitignore`, so git does not add it. The token is used for those API calls and is not sent anywhere else. When you are done, delete the file or revoke the token in Canvas. The receiving Canvas instance is your institution's, not ours.
 
-**Moodle web services.** `/idstack:course-import` **downloads** your course data from the Moodle site you point it at, using the web service token you supply. It only reads: it changes nothing in Moodle. It runs only when you pick the Moodle import and give it the Moodle address and course ID. You paste your token into `.idstack/moodle.env` in your course folder, not into the chat. idstack makes that file readable only by you and adds it to `.idstack/.gitignore`. `scripts/idstack-moodle-import` sends the token only in the body of each request to that Moodle site, over https. It refuses a redirect, so the token is not sent anywhere else. When you are done, delete the file or reset the key in Moodle (Preferences → Security keys).
+**Moodle web services.** `/idstack:course-import` **downloads** your course data from the Moodle site you point it at, using the web service token you supply. It only reads: it changes nothing in Moodle. It runs only when you pick the Moodle import and give it the Moodle address and course ID. You paste your token into `.idstack/moodle.env` in your course folder, not into the chat. On macOS and Linux, idstack makes that file readable only by you. On Windows, the file has the permissions of its folder. idstack also adds the file to `.idstack/.gitignore`. `scripts/idstack-moodle-import` sends the token only in the body of each request to that Moodle site, over https. It refuses a redirect, so the token is not sent anywhere else. When you are done, delete the file or reset the key in Moodle (Preferences → Security keys).
 
 **Citation currency check.** `/idstack:red-team` uses Claude Code's WebSearch tool when it is available. It searches the web for newer meta-analyses, trials or retractions for each T1 or T2 citation that the course uses. The search terms come from the cited studies, not from your course text. Without WebSearch, the audit runs without this check.
 
