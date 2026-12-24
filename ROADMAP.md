@@ -4,6 +4,13 @@ What's coming next for idstack. Priorities are shaped by user feedback. [Tell us
 
 ## Just shipped
 
+### Moodle import, a Canvas dry run and a checked evidence base (v3.12.0.0)
+- **`/idstack:course-import` reads a course from Moodle through the Moodle web services.** It changes nothing in Moodle.
+- **`scripts/idstack-canvas-diff` shows what a push to Canvas changes.** It marks each text that someone changed in Canvas after the snapshot. It does not push.
+- **Each reference has a DOI, an ISBN or a URL.** The claims in the skills agree with the papers that they cite.
+- **idstack works in Git Bash on Windows.** A CI job tests it.
+- **The manifest preferences have an effect.** You can set the export format, the LMS, and the automatic start of the next pipeline skill.
+
 ### Four companion skills & Markdown reports (v3.11.0.0)
 - **The tools moved from `bin/` to `scripts/`.** If you call a tool by its path, change `bin/idstack-…` to `scripts/idstack-…`.
 - **`/idstack:quick-check` gives feedback on one item in one minute.** No setup, no report, no manifest.
@@ -163,14 +170,14 @@ Two of the four planned skills shipped in v3.11.0.0: media selection is in `/ids
 These depend on user demand. If any of these would change your workflow, [let us know](https://forms.gle/6LDgDD1M6WWyYvME8).
 
 ### More LMS integrations
-Direct API connections to Blackboard, Moodle, and D2L (beyond the IMS Common Cartridge format that already works). This would unlock richer data like rubrics, analytics, and student engagement metrics.
+Direct API connections to Blackboard and D2L (beyond the IMS Common Cartridge format that already works). `/idstack:course-import` already reads Canvas and Moodle through their APIs. This would unlock richer data, for example rubrics.
 
 ## The big vision
 
 ### Push changes back to your LMS
 After `/idstack:course-quality-review` identifies issues and `/idstack:learning-objectives` generates better objectives, push the improvements directly back to Canvas (and eventually other LMS platforms). No more copy-pasting between a design document and your LMS. The output IS the course.
 
-This is the 10x goal. It depends on stable import/export, updates to content that is already in Canvas (`/idstack:course-export` can already create new modules, pages, assignments and discussions through the Canvas API), conflict handling, and institutional partnerships. It's a ways out, but it's where we're headed.
+This is the 10x goal. It depends on stable import/export, updates to content that is already in Canvas (`/idstack:course-export` can already create new modules, pages, assignments and discussions through the Canvas API), conflict handling, and institutional partnerships. The first step is ready: `scripts/idstack-canvas-diff` shows what a push changes and marks each conflict, and it changes nothing in Canvas. The design is in [docs/lms-sync.md](docs/lms-sync.md). The push itself is a ways out, but it's where we're headed.
 
 ## Shipped
 
