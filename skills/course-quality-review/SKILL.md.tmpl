@@ -77,7 +77,7 @@ cognitive load, and constructive alignment domains. Key findings:
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -115,7 +115,7 @@ Tell the user: "I have your needs analysis and [X] learning objectives. I will u
 them for a deep alignment audit. The audit checks the full chain from organizational need
 through objectives to activities and assessments."
 
-Proceed directly to the QM Structural Review using manifest data as primary evidence.
+Go to "Prepare the Report". Use the manifest data as the primary evidence for the review.
 
 ### Mode 2: Partial Manifest
 
@@ -187,6 +187,10 @@ The `templates/` and `evidence/` paths are in the idstack plugin folder, not in 
 Use the **Agent tool** to dispatch the three major review frameworks as parallel
 subagents after gathering course information (Mode 1/2/3 above).
 
+If the manifest and the course files do not give the objectives, the activities and the
+assessments, ask the questions in "If No Alignment Data Available" below before you start
+the agents. Put the answers in the agent prompts. The agents cannot ask the user.
+
 **Launch 3 agents in a single message:**
 
 1. **QM Structural Review** — "You are a Quality Matters reviewer. Given this course data: [paste manifest/course info]. Evaluate all 8 QM general standards: (1) Course Overview, (2) Learning Objectives, (3) Assessment & Measurement, (4) Instructional Materials, (5) Learning Activities, (6) Course Technology, (7) Learner Support, (8) Accessibility & Usability. For each standard, assign: pass/flag/na with specific findings and evidence citations. Return one table with the columns `ID | Standard | Status | Key finding | Justification | Evidence` and one row for each standard (IDs `STD-1` to `STD-8`)."
@@ -199,7 +203,7 @@ Put this text in each agent prompt, with the path from the "Evidence list:" line
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble in each agent prompt. The agents cannot see the preamble.
 
-**After all 3 agents return:** Merge the results. Then do the Step Reviews at the end of the QM, CoI and alignment sections below, in that order. Then do the Cross-Domain Checks and the Quick Wins ranking. These synthesize across all three frameworks, so do them one after the other.
+**When you have the results of all 3 agents:** Merge the results. Then do the Step Reviews at the end of the QM, CoI and alignment sections below, in that order. Then do the Cross-Domain Checks and the Quick Wins ranking. These synthesize across all three frameworks, so do them one after the other.
 
 **If an agent fails or returns nothing:** Run its framework yourself, as written below.
 
@@ -207,11 +211,11 @@ Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" s
 
 ## QM Structural Review — 8 Standards
 
-For EACH of the 8 QM general standards, evaluate and assign a status with specific
+For each of the 8 QM general standards, evaluate and assign a status with specific
 findings. Statuses: **pass** (meets standard), **flag** (concern identified),
 **na** (not applicable or insufficient information to evaluate).
 
-Ask one question at a time when evidence is insufficient, and stop for the answer. Use manifest data when available.
+If the evidence for a standard is not sufficient after the agent returns, ask the user one question at a time, and stop for the answer. Use manifest data when available.
 
 ### Standard 1: Course Overview and Introduction
 
@@ -446,7 +450,7 @@ available. Flag any `gaps` already identified there.
 
 ### If No Alignment Data Available
 
-Ask one question at a time in plain chat, and stop for the answer. Do not ask the next question until the user answers.
+Ask these questions before the Parallel Dispatch. Ask one question at a time in plain chat, and stop for the answer.
 
 1. "What activities do learners complete to practice each main learning objective?"
 2. "What does the learner produce to show each objective?"
@@ -701,7 +705,7 @@ Write the payload object to `.idstack/.quality_review-payload.json` with the
 Write tool first, then run the merge. `--create` makes a canonical manifest first if `.idstack/project.json` does not
 exist yet (the standalone case). It never replaces a manifest that exists.
 
-**CRITICAL — Manifest Integrity Rules:**
+**Manifest integrity rules:**
 1. The payload must be valid JSON: matching braces, proper commas, quoted
    strings, no trailing commas. The merge tool rejects malformed payloads
    (exit code 1).

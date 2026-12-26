@@ -10,7 +10,7 @@
 # --context prints QUALITY_TREND, LAST_PRESENCE, SKILLS_COMPLETED, LAST_SKILL,
 # SUGGESTED_NEXT and LEARNINGS lines, then the 3 most recent learnings. The preamble's
 # Context Recovery runs it, so the dashboard summary and every skill read the
-# timeline with the same code. The readiness table has its own reader.
+# timeline with the same code. The readiness table uses the same reader.
 #
 # Exit code: 0 after it prints, 2 for an unknown argument or if python3 is missing.
 

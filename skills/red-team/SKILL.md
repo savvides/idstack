@@ -22,6 +22,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -42,9 +65,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -236,11 +261,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -472,7 +498,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -642,7 +668,7 @@ Use the **Agent tool** with `subagent_type=general-purpose`. The prompt is the f
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble at the end of the prompt. The orchestrator cannot see the preamble.
 
-Then call Agent. Block on its return.
+Then call Agent. Wait for its result before Step 3.
 
 <orchestrator-brief>
 
@@ -699,7 +725,14 @@ If you have access to the **Agent tool**, dispatch the 5 dimensions in parallel 
 
 If you do NOT have Agent access, run the dimensions sequentially using the same briefs.
 
-The "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections are at the end of this prompt. Put a copy of them in each sub-agent prompt. The sub-agents cannot see them.
+A sub-agent sees only its prompt. Put these items in each sub-agent prompt:
+
+- the Inputs above and the brief of its dimension
+- the path from the "Evidence list:" line
+- the shape of one `rows` item and the rules for the rows, from the output section below
+- a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections at the end of this prompt
+
+Tell each sub-agent to return its rows and limitations as its result and to write no file. You write the findings file. Tell the Evidence sub-agent to say if WebSearch was not available, so that you can set `"mode": "limited"`.
 
 ---
 
@@ -746,7 +779,7 @@ Check every evidence citation in the manifest or course design for accuracy.
 
 Estimate cognitive load per module using proxy measures.
 
-**Limitation:** the manifest contains structure, not the actual content learners see. These are proxies based on structural indicators. Add this limitation to `limitations`.
+**Limitation:** if there are course files, read them and count the concepts in the module text. If there is only the manifest, these are proxies from structural indicators. In that case, add this limitation to `limitations`.
 
 **Proxy indicators:**
 - Number of new concepts introduced per module (flag if >7). The value 7 is idstack's working threshold, not a research value.
@@ -771,7 +804,7 @@ Estimate cognitive load per module using proxy measures.
 
 Simulate 4 learner personas walking through the course.
 
-**Limitation:** simulation operates on structural/metadata signals, not actual content text. Content-level analysis (e.g., detecting idioms that challenge ESL learners) requires the actual course materials. Add this limitation to `limitations`.
+**Limitation:** if there are course files, read them for this simulation. If there is only the manifest, the simulation uses structural signals and cannot find content-level problems, for example idioms that are difficult for ESL learners. In that case, add this limitation to `limitations`.
 
 **Persona A — Complete Novice** (no prior knowledge in domain)
 - Can they access the content without assumed background?
@@ -870,7 +903,7 @@ Obey these rules for the file:
 - Write the justification as one sentence. Tell why the finding is important for the learners of this course.
 - In `evidence`, write only the citation, for example `[Alignment-14] [T1]`. Use a code from the "Evidence list:" file, with the tier that the file gives. When more than one tier applies, cite the strongest.
 - If you cannot cite a finding, do not put it in `rows`. Put its text in `limitations`.
-- In `limitations`, write what this audit could not examine. Examples are the text of the content, the behavior of real learners and the settings of the LMS.
+- In `limitations`, write what this audit could not examine. Examples are the text of the content (if there are no course files), the behavior of real learners and the settings of the LMS.
 - Write all text in the file as the "Writing Standard (ASD-STE100)" section at the end of this prompt tells you.
 
 ## Return value
@@ -983,8 +1016,8 @@ If the user chooses **Skip**, jump straight to Step 6.
 
 For each approved finding in the chosen severity bucket, in order of severity:
 
-1. Read the affected course file(s) (module content, assessment definition, manifest section).
-2. Apply the fix via Edit. Do not tell the user about each fix in the chat. The user examines all the fixes in the `## Fixes applied` section.
+1. Read the affected course file(s) (module content, assessment document, rubric).
+2. Apply the fix to the course file with the Edit tool. Do not edit `.idstack/project.json`. If the fix must change the manifest, record the finding in `fixes_deferred` and name the skill that owns that section. Do not tell the user about each fix in the chat. The user examines all the fixes in the `## Fixes applied` section.
 3. Track the finding id in `fixes_applied`. If you decide a finding is not applicable in context (e.g., requires re-running `/idstack:assessment-design`), record it in `fixes_deferred` with a one-line reason.
 
 Do not spawn additional sub-agents for fixes. The parent has the relevant context to edit course files directly.

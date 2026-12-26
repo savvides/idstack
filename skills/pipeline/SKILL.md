@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -660,13 +686,16 @@ AskUserQuestion for this, because it takes a maximum of 4 options.
 
 ### Step 3: Execute Skills in Sequence
 
-For each skill from the starting point onward:
+For each skill from the starting point onward that is not in the SKILLS_COMPLETED line.
+If the user selected a completed skill to run again, run that skill also:
 
 1. Announce: "/idstack:<skill-name> starts."
 2. Invoke the skill using the `Skill` tool with the **plugin-namespaced** skill name
    (e.g., `skill: "idstack:needs-analysis"`). Plugin skills are addressed as
    `plugin:skill` — a bare `"needs-analysis"` does not resolve in Claude Code.
-3. The skill will run its full workflow including all AskUserQuestion interactions
+3. The skill will run its full workflow including all AskUserQuestion interactions.
+   In a skill that the pipeline starts, do not give the welcome-back message, the
+   suggested next skill or the NO_PROFILE note.
 4. When the skill completes (logs to timeline), **execute Step 4 (Generate Course Dashboard) inline** to refresh `.idstack/exports/<course-slug>/index.md` against the new per-skill report. This keeps the dashboard fresh if the designer pauses partway through.
 5. Announce completion and move to next.
 
@@ -799,5 +828,5 @@ done
 - **Respect the user.** If at any point the user says "stop", "pause", or "that's
   enough for now", stop the pipeline gracefully. Their progress is saved in
   timeline.jsonl and they can resume later with `/idstack:pipeline`.
-- **No quality gate yet.** Skip logic is purely completion-based. Quality-gated
-  skipping (only skip if score > threshold) is planned for a future version.
+- **Skip by completion only.** Skip a skill only because it is complete. Do not use its
+  score to decide.

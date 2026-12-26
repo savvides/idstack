@@ -12,7 +12,7 @@
 
 ## How skills work
 
-One directory, one source file, one generated file per target:
+One directory, one source file, one generated file:
 
 ```
 skills/your-skill/
@@ -50,11 +50,11 @@ The bare `name` field becomes the slash-command suffix: `name: course-import` is
 
 **4. `{{MANIFEST_SCHEMA}}` placeholder (optional)** — replaced with `templates/manifest-schema.md`. Only `needs-analysis` and `course-import` use it.
 
-**5. `{{IDSTACK_RESOLVE}}` placeholder** — replaced with `templates/snippets/idstack-resolve.sh`. Put this at the top of **every** bash block that calls `$_IDSTACK/scripts/...`, not just the first. Bash blocks run in separate shells, so a value derived in an earlier block isn't there in a later one. Skipping it is how `learn` and `course-export` ended up pointing `bin/` calls at a nonexistent directory for marketplace installs.
+**5. `{{IDSTACK_RESOLVE}}` placeholder** — replaced with `templates/snippets/idstack-resolve.sh`. Put this at the top of **every** bash block that calls `$_IDSTACK/scripts/...`, not just the first. Bash blocks run in separate shells, so a value derived in an earlier block isn't there in a later one. Without it, `$_IDSTACK` is empty in that block and each `$_IDSTACK/scripts/...` call fails.
 
-**6. Timeline logging** — at the end, a section that logs the session to `.idstack/timeline.jsonl` with skill-specific fields. Not in `learn` or `start`: neither writes a timeline event.
+**6. Timeline logging** — at the end, a section that logs the session to `.idstack/timeline.jsonl` with skill-specific fields. Not in `learn`, `start` or `quick-check`: none of them writes a timeline event.
 
-**7. Writing standard check** — after each file that the skill writes for a person, a bash block runs `"$_IDSTACK/scripts/idstack-ste-check"` on that file. `test/smoke-test.sh` fails if a skill template does not have exactly the number of check steps that the smoke test sets for it. When you add or remove a check step, update that number. A skill that starts a sub-agent puts a copy of the preamble's "Writing Standard (ASD-STE100)" section in the sub-agent prompt.
+**7. Writing standard check** — after each file that the skill writes for a person, a bash block runs `"$_IDSTACK/scripts/idstack-ste-check"` on that file. `test/smoke-test.sh` fails if a skill template does not have exactly the number of check steps that the smoke test sets for it. When you add or remove a check step, update that number. A skill that starts a sub-agent puts a copy of the preamble's "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections in the sub-agent prompt, because the sub-agent cannot see the preamble.
 
 ### Companion skills
 
@@ -84,6 +84,9 @@ Any Python embedded in `templates/preamble.md` or a skill body has to parse on P
 Logic used by more than one script — or worth a unit test — belongs in `scripts/lib/`, loaded by its callers rather than copy-pasted:
 
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` down to idstack's own entry
+- `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
+- `scripts/lib/canvas_settings.py` — non-executing parser, validator, and writer for `.idstack/canvas.env`. Imported by `scripts/idstack-canvas-api` and `scripts/idstack-canvas-diff`
+- `scripts/lib/slugify.py` — the course-slug rule and the manifest project-name lookup. Imported by `scripts/idstack-slugify` and `scripts/idstack-status`
 - `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
 - `scripts/lib/ste_check.py` — the ASD-STE100 checker: word list, Markdown/HTML/text parsers, `check_text`. Imported by `scripts/idstack-ste-check` and `scripts/idstack-report-section`
 
@@ -107,7 +110,7 @@ Write report text in ASD-STE100 (see the "Writing Standard (ASD-STE100)" section
 - **Validate JSON on read.** If malformed, report the error and stop. Never silently overwrite.
 - **Own your section only.** Read the full manifest, modify only the section your skill owns, preserve everything else.
 - **Update the `updated` timestamp** on every write.
-- **Use `scripts/idstack-manifest-merge`** for the write path. It's section-scoped, atomic (tempfile + rename), preserves foreign sections, and rejects a section name that is not in the canonical schema in `templates/manifest-schema.md` and a payload that is not a JSON object. It does not check the fields inside a section. Inline full-manifest `Edit` is the deprecated fallback.
+- **Use `scripts/idstack-manifest-merge`** for the write path. It's section-scoped, atomic (tempfile + rename), preserves foreign sections, and rejects a section name that is not in the canonical schema in `templates/manifest-schema.md` and a payload that is not a JSON object. It does not check the fields inside a section. If the merge fails, the skill shows the error and stops. It does not write `.idstack/project.json` with Write or Edit. The one exception is `/idstack:start`, which can repair the JSON syntax of a damaged manifest.
 - **Pass `--create` on every merge.** Skills run standalone, and on a missing manifest the merge exits 4 and the results are never saved. `--create` seeds a canonical manifest (through `scripts/idstack-migrate --init`) and never replaces one that exists.
 - **Several sections, one call.** A skill that writes more than one section repeats the `--section`/`--payload` pair in a single call, so the write is atomic. `--set project_name=<v>` writes the top-level name. For a section another skill also writes, read it, add your fields, and pass the whole merged section.
 
@@ -149,7 +152,7 @@ claude plugin uninstall idstack@idstack && claude plugin install idstack@idstack
 
 To go back to the GitHub install: `claude plugin marketplace remove idstack && claude plugin marketplace add https://github.com/savvides/idstack.git && claude plugin install idstack@idstack`.
 
-Every suite below runs in CI (`.github/workflows/test.yml`) on every pull request and every push to `main`. CI starts `smoke-test.sh` and `integration-test.sh`; smoke-test runs the other suites, except `mutation-test.sh`, which CI runs in its own job. Run whichever ones your change touches locally; CI runs them all:
+Every suite below except `test/verify-references.py` runs in CI (`.github/workflows/test.yml`) on every pull request and every push to `main`. CI starts `smoke-test.sh` and `integration-test.sh`; smoke-test runs the other suites, except `mutation-test.sh`, which CI runs in its own job. Run whichever ones your change touches locally. Run `verify-references.py` when you change `evidence/references.md`:
 
 | Suite | Covers |
 |-------|--------|
@@ -174,7 +177,7 @@ Every suite below runs in CI (`.github/workflows/test.yml`) on every pull reques
 | `python3 test/test-canvas-diff.py` | `scripts/idstack-canvas-diff`: each dry-run state on the Canvas fixtures in `test/fixtures/canvas/`, the proposal checks, and that each request is a GET with the token on stdin. `test/smoke-test.sh` runs it |
 | `python3 test/test-report-section.py` | `scripts/idstack-report-section`: `init`, `check`, `append`, `approve` and `finish`. `test/smoke-test.sh` runs it |
 | `python3 test/test-ste-check.py` | `scripts/idstack-ste-check`: each rule that it examines, the text that it does not examine, and the clean fixtures in `test/fixtures/ste/`. `test/smoke-test.sh` runs it |
-| `python3 test/check-doc-accuracy.py .` | Checks version agreement (including `softwareVersion`), the manifest schema version, that each `scripts/` path in README exists, that each one outside `scripts/lib/` is executable, that each top-level `test/*.sh`, `test/*.py` and `test/*.js` file named in CLAUDE.md and CONTRIBUTING.md exists (it does not check `.mjs` files or paths in subfolders), DESIGN.md's required paths, and that removed date fields have not come back |
+| `python3 test/check-doc-accuracy.py .` | Checks version agreement (including `softwareVersion`), the manifest schema version, that each `scripts/` path in README exists, that each one outside `scripts/lib/` is executable, that each top-level `test/*.sh`, `test/*.py` and `test/*.js` file named in CLAUDE.md, `.claude/rules/` and CONTRIBUTING.md exists (it does not check `.mjs` files or paths in subfolders), DESIGN.md's required paths, and that removed date fields have not come back |
 | `test/mutation-test.sh` | Reintroduces each known defect into a throwaway copy and asserts the guarding test fails. Add a mutation here whenever you fix a bug — it is what proves your new test would have caught it |
 
 The CI matrix is ubuntu on Python 3.9 and 3.12, plus macOS on 3.12 for BSD `grep`/`sed`/`awk` differences. `mutation-test.sh` runs once, pinned to 3.9. Do not skip hooks or push with a red suite.

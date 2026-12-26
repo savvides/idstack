@@ -533,7 +533,7 @@ check "preamble tells skills to stop when the manifest merge fails" \
 check "preamble stops on a manifest from a newer idstack and on a report write error" \
   "grep -qF 'If the output has a \`NEWER_SCHEMA\` line:' '$IDSTACK_DIR/templates/preamble.md' && grep -qF 'starts with \`REPORT_WRITE_FAILED:\`' '$IDSTACK_DIR/templates/preamble.md' && grep -qF 'idstack-migrate\" .idstack/project.json 2>&1 ||' '$IDSTACK_DIR/templates/preamble.md'"
 check "no skill writes the manifest by hand when the merge tool is unavailable" \
-  "! grep -lE 'Fallback \(if .scripts/idstack-manifest-merge|fall back to manual write' '$IDSTACK_DIR'/skills/*/SKILL.md.tmpl"
+  "! grep -lE 'Fallback \(if .scripts/idstack-manifest-merge|fall back to manual write|manual full-manifest write' '$IDSTACK_DIR'/skills/*/SKILL.md.tmpl '$IDSTACK_DIR/templates/manifest-schema.md'"
 check "needs-analysis stop branch logs the timeline event" \
   "grep -qF 'Then log the timeline event as \"Completion: Timeline Logging\" tells, with \`\"training_justified\":false\`' '$IDSTACK_DIR/skills/needs-analysis/SKILL.md.tmpl'"
 # The user reads each table in the report file. A table in the chat or in the
@@ -743,7 +743,8 @@ check "preamble embeds no ~/.agents fallbacks" "! grep -q '\.agents/' '$IDSTACK_
 #   2. .superpowers/, .gstack/, .idstack/, .claude/ — git-ignored tool scratch
 #      directories. Implementation reports and review notes written during
 #      development are not shipped and CI never sees them (fresh checkout), but
-#      they can discuss the sweep and trip it unreliably.
+#      they can discuss the sweep and trip it unreliably. .claude/rules/ is
+#      committed, so the grep names it as a second path.
 #      --exclude-dir matches a name at any depth, so never add the dotless
 #      `superpowers`: it exempted the committed specs and plans under
 #      docs/superpowers/ and superpowers/.
@@ -765,7 +766,7 @@ check "preamble embeds no ~/.agents fallbacks" "! grep -q '\.agents/' '$IDSTACK_
 #      repo-wide, which would have let an untagged capability claim through
 #      anywhere it appeared.
 CLI_LEAK_RE='codex|gemini|antigravity' # IDSTACK_CLI_LEAK_ALLOW
-CLI_LEAK="$(grep -rIiE "$CLI_LEAK_RE" "$IDSTACK_DIR" \
+CLI_LEAK="$(grep -rIiE "$CLI_LEAK_RE" "$IDSTACK_DIR" "$IDSTACK_DIR/.claude/rules" \
   --exclude-dir=.git --exclude-dir=.gstack --exclude-dir=.idstack \
   --exclude-dir=.claude --exclude-dir=.superpowers \
   --exclude-dir=docs/designs --exclude-dir=designs --exclude=CHANGELOG.md 2>/dev/null || true)"
@@ -785,8 +786,8 @@ check "retired-CLI references confined to CHANGELOG.md" \
 #   - `for x in $VAR` does not word-split in zsh, so it loops once.
 #   - `ls *.md *.docx` aborts in zsh when one glob matches nothing (NOMATCH),
 #     even with 2>/dev/null.
-#   - A Canvas block that does not source .idstack/canvas.env has no token,
-#     because the variable from an earlier call is gone.
+#   - A Canvas block must not source .idstack/canvas.env or name CANVAS_TOKEN.
+#     scripts/idstack-canvas-api parses the file and sends the token on stdin.
 #   - A relative `templates/report.md.tmpl` does not exist in a course
 #     project. The report block must print the plugin path for the Read tool.
 SHELL_SRC=$(ls "$IDSTACK_DIR"/skills/*/SKILL.md.tmpl "$IDSTACK_DIR"/templates/*.md "$IDSTACK_DIR"/templates/snippets/*.sh)

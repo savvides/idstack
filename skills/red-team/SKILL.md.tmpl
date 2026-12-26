@@ -95,7 +95,7 @@ Use the **Agent tool** with `subagent_type=general-purpose`. The prompt is the f
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble at the end of the prompt. The orchestrator cannot see the preamble.
 
-Then call Agent. Block on its return.
+Then call Agent. Wait for its result before Step 3.
 
 <orchestrator-brief>
 
@@ -141,7 +141,14 @@ If you have access to the **Agent tool**, dispatch the 5 dimensions in parallel 
 
 If you do NOT have Agent access, run the dimensions sequentially using the same briefs.
 
-The "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections are at the end of this prompt. Put a copy of them in each sub-agent prompt. The sub-agents cannot see them.
+A sub-agent sees only its prompt. Put these items in each sub-agent prompt:
+
+- the Inputs above and the brief of its dimension
+- the path from the "Evidence list:" line
+- the shape of one `rows` item and the rules for the rows, from the output section below
+- a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections at the end of this prompt
+
+Tell each sub-agent to return its rows and limitations as its result and to write no file. You write the findings file. Tell the Evidence sub-agent to say if WebSearch was not available, so that you can set `"mode": "limited"`.
 
 ---
 
@@ -188,7 +195,7 @@ Check every evidence citation in the manifest or course design for accuracy.
 
 Estimate cognitive load per module using proxy measures.
 
-**Limitation:** the manifest contains structure, not the actual content learners see. These are proxies based on structural indicators. Add this limitation to `limitations`.
+**Limitation:** if there are course files, read them and count the concepts in the module text. If there is only the manifest, these are proxies from structural indicators. In that case, add this limitation to `limitations`.
 
 **Proxy indicators:**
 - Number of new concepts introduced per module (flag if >7). The value 7 is idstack's working threshold, not a research value.
@@ -213,7 +220,7 @@ Estimate cognitive load per module using proxy measures.
 
 Simulate 4 learner personas walking through the course.
 
-**Limitation:** simulation operates on structural/metadata signals, not actual content text. Content-level analysis (e.g., detecting idioms that challenge ESL learners) requires the actual course materials. Add this limitation to `limitations`.
+**Limitation:** if there are course files, read them for this simulation. If there is only the manifest, the simulation uses structural signals and cannot find content-level problems, for example idioms that are difficult for ESL learners. In that case, add this limitation to `limitations`.
 
 **Persona A — Complete Novice** (no prior knowledge in domain)
 - Can they access the content without assumed background?
@@ -312,7 +319,7 @@ Obey these rules for the file:
 - Write the justification as one sentence. Tell why the finding is important for the learners of this course.
 - In `evidence`, write only the citation, for example `[Alignment-14] [T1]`. Use a code from the "Evidence list:" file, with the tier that the file gives. When more than one tier applies, cite the strongest.
 - If you cannot cite a finding, do not put it in `rows`. Put its text in `limitations`.
-- In `limitations`, write what this audit could not examine. Examples are the text of the content, the behavior of real learners and the settings of the LMS.
+- In `limitations`, write what this audit could not examine. Examples are the text of the content (if there are no course files), the behavior of real learners and the settings of the LMS.
 - Write all text in the file as the "Writing Standard (ASD-STE100)" section at the end of this prompt tells you.
 
 ## Return value
@@ -414,8 +421,8 @@ If the user chooses **Skip**, jump straight to Step 6.
 
 For each approved finding in the chosen severity bucket, in order of severity:
 
-1. Read the affected course file(s) (module content, assessment definition, manifest section).
-2. Apply the fix via Edit. Do not tell the user about each fix in the chat. The user examines all the fixes in the `## Fixes applied` section.
+1. Read the affected course file(s) (module content, assessment document, rubric).
+2. Apply the fix to the course file with the Edit tool. Do not edit `.idstack/project.json`. If the fix must change the manifest, record the finding in `fixes_deferred` and name the skill that owns that section. Do not tell the user about each fix in the chat. The user examines all the fixes in the `## Fixes applied` section.
 3. Track the finding id in `fixes_applied`. If you decide a finding is not applicable in context (e.g., requires re-running `/idstack:assessment-design`), record it in `fixes_deferred` with a one-line reason.
 
 Do not spawn additional sub-agents for fixes. The parent has the relevant context to edit course files directly.

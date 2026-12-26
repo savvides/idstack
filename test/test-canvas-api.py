@@ -289,6 +289,8 @@ class CanvasApiTest(unittest.TestCase):
                 os.unlink(self.log)
             r = self.run_tool(*cmd)
             self.assertEqual(r.returncode, 0, '%r failed: %s' % (cmd, r.stdout))
+            # The import tells a 404 or a 429 from an empty course by this line.
+            self.assertEqual(r.stdout.splitlines()[-1], 'HTTP: 200')
             self.assert_safe_curl_calls()
             self.assertTrue(self.calls()[0]['argv'][-1].endswith(suffix))
 

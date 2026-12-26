@@ -154,6 +154,7 @@ def cmd_get(args):
             print('\n'.join(lines))
     elif body:
         print(body)
+    print('HTTP: %s' % code)
     return 0
 
 

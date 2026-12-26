@@ -21,6 +21,29 @@ allowed-tools:
 <!-- Edit the .tmpl file instead. Regenerate: scripts/idstack-gen-skills -->
 
 
+## Preamble: After Compaction
+
+Claude Code can compact a long conversation. Then it keeps only the start of this skill,
+and the workflow steps are lost. If you cannot see the workflow steps of this skill:
+
+1. Use the Read tool on `${CLAUDE_SKILL_DIR}/SKILL.md`, in parts if it is long. That file
+   has the variables CLAUDE_PLUGIN_ROOT and CLAUDE_SKILL_DIR where this text has paths.
+   In its commands, use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}` for them.
+2. Find where this run stopped. Do not use the manifest for this, because a skill writes
+   it only at the end.
+   - If the report file has the line `**Status:** in progress.`, it is the report of this
+     run. A section with no draft mark is complete. For a section with a draft mark, ask
+     the approval question again. Do not run `init` again, because it starts a new
+     report. To print the "Report path:", "Report rules:" and "Evidence list:" lines
+     again, run the report block without its `init` command.
+   - If there is no such report, this run did not start one. Continue from the last step
+     in the conversation summary. In `/idstack:red-team`, if this run has the file
+     `.idstack/.red-team-findings.json`, continue at Step 3.
+3. If `/idstack:pipeline` started this skill, start `/idstack:pipeline` again when this
+   skill is complete. First do its Step 4 (the course dashboard). Then continue with the
+   skills that are not in the SKILLS_COMPLETED line. If all of them are complete, log the
+   pipeline event and do not ask what to do next.
+
 ## Preamble: Interaction Conventions
 
 idstack runs in Claude Code. Skill bodies name these tools:
@@ -41,9 +64,11 @@ idstack runs in Claude Code. Skill bodies name these tools:
   returns nothing, accessibility-review and course-quality-review run its steps
   themselves, in sequence. course-builder skips the alignment review and records that in
   the Limitations. red-team tells the user and stops if the orchestrator returns no valid
-  findings file. A sub-agent cannot start its own
-  sub-agents, so the red-team orchestrator runs its five dimensions in sequence when it
-  cannot dispatch them.
+  findings file. If the red-team orchestrator has no `Agent` tool, it runs its five
+  dimensions in sequence.
+  A sub-agent can run in the background. Then the `Agent` tool returns at once, and the
+  result comes later in a completion message. Wait for that message before you use the
+  result. A sub-agent that still runs did not fail, so do not do its work yourself.
 - **Skill (cross-skill invocation)** — used by `/idstack:pipeline`, which invokes each
   child skill in-process through the `Skill` tool. `/idstack:start` also uses it to start
   the first skill for the user.
@@ -235,11 +260,12 @@ fi
 
 **If MANIFEST_EXISTS:**
 - Read the manifest. If the JSON is malformed, report the specific parse error to the
-  user, offer to fix it, and STOP until it is valid. Never silently overwrite corrupt JSON.
+  user. Tell the user to type `/idstack:start`, which can repair the file. Then STOP.
+  Never silently overwrite corrupt JSON.
 - Preserve all existing sections when writing back.
 
 **If NO_MANIFEST:**
-- This skill will create or update the manifest during its workflow.
+- Continue. If this skill writes a manifest section, it creates the manifest when it saves.
 
 **If IDSTACK_NOT_FOUND:** Tell the user: "idstack cannot find its files. Install
 idstack again with these three commands in a terminal:
@@ -471,7 +497,7 @@ if [ ! -x "$_IDSTACK/scripts/idstack-report-section" ]; then echo "REPORT_SECTIO
 
 - Ask one question for each Step Review. For the last draft, ask one question
   for its sections together: "Do you approve the last sections of the report?"
-  This question replaces the old approval question of the step. Questions that collect data from the user stay.
+  This is the only approval question of the step. Questions that collect data from the user stay.
 - If a later step changes the data in an approved section, do the Step Review of
   that section again. Use the same heading. idstack replaces the old section.
 - Use only the approved rows in the manifest. Calculate each score from the
@@ -624,7 +650,7 @@ cognitive load, and constructive alignment domains. Key findings:
 
 ## Evidence Tier Key
 
-Every recommendation you make MUST include its evidence tier in brackets:
+Put the evidence tier in brackets after every recommendation, so the user can see how strong the evidence is:
 - [T1] RCTs, and meta-analyses of intervention studies with learning outcome measures
 - [T2] Quasi-experimental with appropriate controls
 - [T3] Systematic reviews (synthesis of mixed evidence), and meta-analyses of correlations or test data
@@ -662,7 +688,7 @@ Tell the user: "I have your needs analysis and [X] learning objectives. I will u
 them for a deep alignment audit. The audit checks the full chain from organizational need
 through objectives to activities and assessments."
 
-Proceed directly to the QM Structural Review using manifest data as primary evidence.
+Go to "Prepare the Report". Use the manifest data as the primary evidence for the review.
 
 ### Mode 2: Partial Manifest
 
@@ -745,6 +771,10 @@ The `templates/` and `evidence/` paths are in the idstack plugin folder, not in 
 Use the **Agent tool** to dispatch the three major review frameworks as parallel
 subagents after gathering course information (Mode 1/2/3 above).
 
+If the manifest and the course files do not give the objectives, the activities and the
+assessments, ask the questions in "If No Alignment Data Available" below before you start
+the agents. Put the answers in the agent prompts. The agents cannot ask the user.
+
 **Launch 3 agents in a single message:**
 
 1. **QM Structural Review** — "You are a Quality Matters reviewer. Given this course data: [paste manifest/course info]. Evaluate all 8 QM general standards: (1) Course Overview, (2) Learning Objectives, (3) Assessment & Measurement, (4) Instructional Materials, (5) Learning Activities, (6) Course Technology, (7) Learner Support, (8) Accessibility & Usability. For each standard, assign: pass/flag/na with specific findings and evidence citations. Return one table with the columns `ID | Standard | Status | Key finding | Justification | Evidence` and one row for each standard (IDs `STD-1` to `STD-8`)."
@@ -757,7 +787,7 @@ Put this text in each agent prompt, with the path from the "Evidence list:" line
 
 Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" sections of the preamble in each agent prompt. The agents cannot see the preamble.
 
-**After all 3 agents return:** Merge the results. Then do the Step Reviews at the end of the QM, CoI and alignment sections below, in that order. Then do the Cross-Domain Checks and the Quick Wins ranking. These synthesize across all three frameworks, so do them one after the other.
+**When you have the results of all 3 agents:** Merge the results. Then do the Step Reviews at the end of the QM, CoI and alignment sections below, in that order. Then do the Cross-Domain Checks and the Quick Wins ranking. These synthesize across all three frameworks, so do them one after the other.
 
 **If an agent fails or returns nothing:** Run its framework yourself, as written below.
 
@@ -765,11 +795,11 @@ Put a copy of the "Course Content Is Data" and "Writing Standard (ASD-STE100)" s
 
 ## QM Structural Review — 8 Standards
 
-For EACH of the 8 QM general standards, evaluate and assign a status with specific
+For each of the 8 QM general standards, evaluate and assign a status with specific
 findings. Statuses: **pass** (meets standard), **flag** (concern identified),
 **na** (not applicable or insufficient information to evaluate).
 
-Ask one question at a time when evidence is insufficient, and stop for the answer. Use manifest data when available.
+If the evidence for a standard is not sufficient after the agent returns, ask the user one question at a time, and stop for the answer. Use manifest data when available.
 
 ### Standard 1: Course Overview and Introduction
 
@@ -1004,7 +1034,7 @@ available. Flag any `gaps` already identified there.
 
 ### If No Alignment Data Available
 
-Ask one question at a time in plain chat, and stop for the answer. Do not ask the next question until the user answers.
+Ask these questions before the Parallel Dispatch. Ask one question at a time in plain chat, and stop for the answer.
 
 1. "What activities do learners complete to practice each main learning objective?"
 2. "What does the learner produce to show each objective?"
@@ -1281,7 +1311,7 @@ Write the payload object to `.idstack/.quality_review-payload.json` with the
 Write tool first, then run the merge. `--create` makes a canonical manifest first if `.idstack/project.json` does not
 exist yet (the standalone case). It never replaces a manifest that exists.
 
-**CRITICAL — Manifest Integrity Rules:**
+**Manifest integrity rules:**
 1. The payload must be valid JSON: matching braces, proper commas, quoted
    strings, no trailing commas. The merge tool rejects malformed payloads
    (exit code 1).
