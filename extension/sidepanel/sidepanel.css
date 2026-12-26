@@ -151,7 +151,7 @@ body {
 
 .dossier-pill:hover {
   background: var(--raised);
-  border-color: var(--ink-muted);
+  border-color: var(--ink-soft);
 }
 
 .dossier-count-badge {
@@ -390,7 +390,7 @@ a.citation:hover {
 
 .secondary-btn:hover {
   background: var(--bg);
-  border-color: var(--ink-muted);
+  border-color: var(--ink-soft);
 }
 
 .link-btn {

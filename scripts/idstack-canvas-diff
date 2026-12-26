@@ -47,6 +47,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
 from canvas_settings import Stop, load_settings as _load_settings  # noqa: E402  one canvas.env parser for both tools
+from slugify import slug_from_manifest  # noqa: E402  not idstack-slugify: native Windows cannot start a bash script
 SETTINGS = '.idstack/canvas.env'
 BASELINE = '.idstack/canvas-baseline.json'
 MANIFEST = '.idstack/project.json'
@@ -395,16 +396,6 @@ def display_lines(text):
     return re.sub(r'>\s*<', '>\n<', text).split('\n')
 
 
-def slug():
-    try:
-        p = subprocess.run([os.path.join(HERE, 'idstack-slugify'), '--from-manifest'],
-                           stdout=subprocess.PIPE, universal_newlines=True)
-        s = p.stdout.strip()
-    except OSError:
-        s = ''
-    return s if re.fullmatch(r'[a-z0-9-]+', s) else 'untitled-course'
-
-
 def version():
     try:
         with open(os.path.join(HERE, '..', 'VERSION'), encoding='utf-8') as f:
@@ -426,7 +417,7 @@ def remove_old_reports():
 
 
 def cmd_diff(proposal_path):
-    return run_diff(proposal_path, os.path.join('.idstack', 'exports', slug(), REPORT_NAME))
+    return run_diff(proposal_path, os.path.join('.idstack', 'exports', slug_from_manifest(), REPORT_NAME))
 
 
 def load_baseline(course):

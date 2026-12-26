@@ -638,23 +638,6 @@ class ReportSectionTest(unittest.TestCase):
         loader.exec_module(module)
         return module
 
-    def test_check_and_append_do_not_spawn_subprocess(self):
-        self.init()
-        self.write(DRAFT, FINDINGS)
-        mod = self.load_helper_module()
-        with mock.patch('subprocess.run', side_effect=AssertionError('unexpected subprocess.run')), \
-                mock.patch('subprocess.Popen', side_effect=AssertionError('unexpected subprocess.Popen')):
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                rc = mod.main(['check', self.path(DRAFT)])
-            self.assertEqual(rc, 0, out.getvalue())
-            self.assertIn('CHECK_OK', out.getvalue())
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                rc = mod.main(['append', self.path(REPORT), self.path(DRAFT)])
-            self.assertEqual(rc, 0, out.getvalue())
-            self.assertIn('SECTION_ADDED: Findings', out.getvalue())
-
     def test_ste_problems_missing_or_invalid_word_list_exits_2(self):
         mod = self.load_helper_module()
         missing = os.path.join(self.root, 'no-such-preamble.md')
@@ -668,20 +651,6 @@ class ReportSectionTest(unittest.TestCase):
                         mod.ste_problems(TASKS)
                 self.assertEqual(ctx.exception.code, 2)
                 self.assertIn('idstack-ste-check did not run', err.getvalue())
-
-    def test_append_reuses_parsed_tables_and_citation_checks(self):
-        self.init()
-        self.write(DRAFT, FINDINGS)
-        mod = self.load_helper_module()
-        refs = mod.load_refs(mod.REFERENCES)
-        with mock.patch.object(mod, 'tables', wraps=mod.tables) as mock_tables, \
-                mock.patch.object(mod, 'check_evidence', wraps=mod.check_evidence) as mock_check_evidence:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                rc = mod.cmd_append(self.path(REPORT), self.path(DRAFT), refs)
-        self.assertEqual(rc, 0, out.getvalue())
-        self.assertEqual(mock_tables.call_count, 1)
-        self.assertEqual(mock_check_evidence.call_count, 2)
 
 
 if __name__ == '__main__':

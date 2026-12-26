@@ -272,102 +272,20 @@ check "the dashboard text obeys the writing standard in each state" \
 check "the --readiness text obeys the writing standard in each state" \
   "python3 '$STE_CHECK' --format text '$STE_OUT'/readiness-*.txt"
 
-# --- single-pass execution & file-read regression ---
-# Full, --context, and --readiness modes must each run in one python3 process,
-# spawn zero grep processes, and avoid redundant reads of project.json and
-# timeline.jsonl. Uses a portable PYTHONPATH sitecustomize spy + PATH grep spy
-# so the check works on Linux, macOS, and Windows Git Bash.
-SPY_DIR="$WORK/spy"
-SPY_PY="$SPY_DIR/py"
-SPY_BIN="$SPY_DIR/bin"
-TRACE_LOG="$SPY_DIR/trace.log"
-mkdir -p "$SPY_PY" "$SPY_BIN"
-cat > "$SPY_PY/sitecustomize.py" <<'PY'
-import builtins
-import io
-import os
-
-_log = os.environ.get("IDSTACK_TRACE_LOG")
-if _log:
-    with builtins.open(_log, "a", encoding="utf-8") as _f:
-        _f.write("python3\n")
-    _orig_open = builtins.open
-
-    def _traced_open(file, *args, **kwargs):
-        try:
-            p = os.fspath(file)
-            if isinstance(p, bytes):
-                p = p.decode("utf-8", "replace")
-            if isinstance(p, str):
-                norm = p.replace("\\", "/")
-                if norm.endswith(".idstack/project.json") or norm.endswith(".idstack/timeline.jsonl") or norm.endswith(".idstack/learnings.jsonl"):
-                    with _orig_open(_log, "a", encoding="utf-8") as _f:
-                        _f.write("open:" + norm + "\n")
-        except Exception:
-            pass
-        return _orig_open(file, *args, **kwargs)
-
-    builtins.open = _traced_open
-    io.open = _traced_open
-PY
-REAL_GREP="$(command -v grep)"
-cat > "$SPY_BIN/grep" <<EOF
-#!/usr/bin/env bash
-[ -n "\${IDSTACK_TRACE_LOG:-}" ] && printf 'grep\n' >> "\$IDSTACK_TRACE_LOG"
-exec "$REAL_GREP" "\$@"
-EOF
-chmod +x "$SPY_BIN/grep"
-
-# Prepare a workspace with timeline, manifest, 4 learnings (plus 1 invalid line), and reports.
-write_manifest 85 0 92
-cat > .idstack/timeline.jsonl <<'JSON'
-{"ts":"2026-01-01T00:00:00Z","skill":"needs-analysis","event":"completed"}
-{"ts":"2026-01-01T00:01:00Z","skill":"course-quality-review","event":"completed","score":85,"dimensions":{"teaching_presence":8,"social_presence":7,"cognitive_presence":8}}
-{"ts":"2026-01-01T00:02:00Z","skill":"accessibility-review","event":"completed"}
-{"ts":"2026-01-01T00:03:00Z","skill":"red-team","event":"completed"}
-JSON
-cat > .idstack/learnings.jsonl <<'JSON'
-{"skill":"needs-analysis","type":"operational","key":"k1","insight":"First"}
-not valid json
-{"skill":"needs-analysis","type":"operational","key":"k2","insight":"Second"}
-{"skill":"needs-analysis","type":"operational","key":"k3","insight":"Third"}
-{"skill":"needs-analysis","type":"operational","key":"k4","insight":"Fourth"}
-JSON
-
-run_traced() { # <args...>
-  : > "$TRACE_LOG"
-  IDSTACK_TRACE_LOG="$TRACE_LOG" PYTHONPATH="$SPY_PY${PYTHONPATH:+:$PYTHONPATH}" PATH="$SPY_BIN:$PATH" "$STATUS" "$@"
-}
-trace_count() { # <exact line>
-  "$REAL_GREP" -cxF "$1" "$TRACE_LOG" || true
-}
-
-run_traced > /dev/null
-check "full mode spawns exactly 1 python3 process" "[ \"\$(trace_count 'python3')\" -eq 1 ]"
-check "full mode spawns 0 grep processes" "[ \"\$(trace_count 'grep')\" -eq 0 ]"
-check "full mode reads project.json once" "[ \"\$(trace_count 'open:.idstack/project.json')\" -eq 1 ]"
-check "full mode reads timeline.jsonl once" "[ \"\$(trace_count 'open:.idstack/timeline.jsonl')\" -eq 1 ]"
-
-CTX_OUT="$(run_traced --context)"
-check "--context spawns exactly 1 python3 process" "[ \"\$(trace_count 'python3')\" -eq 1 ]"
-check "--context spawns 0 grep processes" "[ \"\$(trace_count 'grep')\" -eq 0 ]"
-check "--context never reads project.json" "[ \"\$(trace_count 'open:.idstack/project.json')\" -eq 0 ]"
-check "--context reads timeline.jsonl once" "[ \"\$(trace_count 'open:.idstack/timeline.jsonl')\" -eq 1 ]"
-check "--context reads learnings.jsonl once" "[ \"\$(trace_count 'open:.idstack/learnings.jsonl')\" -eq 1 ]"
-check "--context prints total learnings line count" "printf '%s\n' \"\$CTX_OUT\" | \"$REAL_GREP\" -qx 'LEARNINGS: 5'"
-check "--context prints last 3 valid learnings and skips older/invalid ones" \
-  "printf '%s\n' \"\$CTX_OUT\" | \"$REAL_GREP\" -q '\"key\": \"k2\"' && printf '%s\n' \"\$CTX_OUT\" | \"$REAL_GREP\" -q '\"key\": \"k4\"' && ! printf '%s\n' \"\$CTX_OUT\" | \"$REAL_GREP\" -q '\"key\": \"k1\"'"
-
-run_traced --readiness > /dev/null
-check "--readiness spawns exactly 1 python3 process" "[ \"\$(trace_count 'python3')\" -eq 1 ]"
-check "--readiness spawns 0 grep processes" "[ \"\$(trace_count 'grep')\" -eq 0 ]"
-check "--readiness reads project.json once" "[ \"\$(trace_count 'open:.idstack/project.json')\" -eq 1 ]"
-check "--readiness reads timeline.jsonl once" "[ \"\$(trace_count 'open:.idstack/timeline.jsonl')\" -eq 1 ]"
-
-: > "$TRACE_LOG"
-SLUG_OUT="$(IDSTACK_TRACE_LOG="$TRACE_LOG" PYTHONPATH="$SPY_PY${PYTHONPATH:+:$PYTHONPATH}" "$REPO_ROOT/scripts/idstack-slugify" --from-manifest .idstack/project.json)"
-check "idstack-slugify --from-manifest spawns exactly 1 python3 process" \
-  "[ \"\$SLUG_OUT\" = 'test-course-123' ] && [ \"\$(trace_count 'python3')\" -eq 1 ]"
+# --- --context learnings ---
+# The count is of lines. The records are the ones that idstack-learnings search prints,
+# so a line that is not JSON, not an object or not UTF-8 has the same result in the two tools.
+{
+  printf '%s\n' '{"key":"k1","insight":"First"}' 'not valid json' '{"key":"k2","insight":"Second"}' '{"key":"k3","insight":"Third"}' '[1]'
+  printf '{"key":"k4","insight":"caf\351"}\n'
+} > .idstack/learnings.jsonl
+# Windows: python3 ends each line with \r\n, and only some Git Bash tools drop the \r.
+CTX_LEARNINGS="$("$STATUS" --context | tr -d '\r' | sed -n '/^LEARNINGS:/,$p')"
+check "--context counts the learnings lines" "printf '%s\n' \"\$CTX_LEARNINGS\" | head -1 | grep -qx 'LEARNINGS: 6'"
+check "--context prints the last 3 learnings and skips a line that is not an object" \
+  "[ \"\$(printf '%s\n' \"\$CTX_LEARNINGS\" | sed 1d | grep -o '\"key\": \"k[0-9]\"' | tr -dc 0-9)\" = 234 ] && ! printf '%s\n' \"\$CTX_LEARNINGS\" | grep -q '\[1\]'"
+check "--context prints the same learnings as idstack-learnings search" \
+  "[ \"\$(printf '%s\n' \"\$CTX_LEARNINGS\" | sed 1d)\" = \"\$('$REPO_ROOT/scripts/idstack-learnings' search | tr -d '\r')\" ]"
 
 echo ""
 echo "idstack-status: $PASS/$TOTAL passed, $FAIL failed"

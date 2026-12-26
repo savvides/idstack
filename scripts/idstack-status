@@ -72,6 +72,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(os.environ['IDSTACK_SELF'])), 'lib'))
+import learnings
 from slugify import manifest_project_name, slug_from_manifest_data
 
 readiness_only = os.environ['READINESS_ONLY'] == '1'
@@ -157,19 +158,11 @@ def read_learnings(path):
     if not os.path.isfile(path):
         return None, []
     try:
-        with open(path, encoding='utf-8', errors='replace') as f:
-            raw = f.read()
+        lines = learnings.read_lines(path)
     except OSError:
         return 0, []
-    count = raw.count('\n')
-    records = []
-    if count > 0:
-        for line in raw.splitlines():
-            try:
-                records.append(json.dumps(json.loads(line)))
-            except Exception:
-                pass
-    return count, records[-3:]
+    # The same records as idstack-learnings search with its default limit.
+    return len(lines), [json.dumps(r) for r in learnings.matching(lines)[-3:]]
 
 
 def report_status_suffix(path):

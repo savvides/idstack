@@ -64,13 +64,19 @@ assert.strictEqual(stripHtml('<p>Hello <strong>World</strong> &amp; Students<br>
   await assert.rejects(crawlCanvasCourse(ORIGIN, '12345', fetchImpl), /cannot get the Canvas assignments \(403\)/);
 }
 
-// Test 4: a network failure on page 2 is fatal, not a silent 50-item list
+// Test 4: a network failure or a blocked redirect on page 2 is fatal, not a silent
+// 50-item list, and the message is not Chrome's raw "Failed to fetch"
 {
   const { fetchImpl } = canvasFetch({
     [COURSE_URL]: COURSE,
     [PAGE1_URL]: { body: assignmentsFrom(1, 50), link: linkFor(1, 2) }
   });
-  await assert.rejects(crawlCanvasCourse(ORIGIN, '12345', fetchImpl), /Failed to fetch/);
+  await assert.rejects(crawlCanvasCourse(ORIGIN, '12345', fetchImpl), (err) => {
+    assert.match(err.message, /^idstack cannot read this course from Canvas\./);
+    assert.doesNotMatch(err.message, /Failed to fetch/);
+    assert.ok(err.cause instanceof TypeError, 'the original error stays as the cause');
+    return true;
+  });
 }
 
 // Test 5: page cap. The fake course is FINITE (12 pages) so a crawler without

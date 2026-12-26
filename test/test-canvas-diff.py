@@ -146,7 +146,7 @@ class CanvasDiff(unittest.TestCase):
         with open(os.path.join(self.proj, rel)) as f:
             return f.read()
 
-    def run_tool(self, *args, canvas='now', status=None, **fake):
+    def run_tool(self, *args, canvas='now', status=None, script=SCRIPT, **fake):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ['PATH'],
                    FAKE_CANVAS=canvas if os.path.isabs(canvas) else os.path.join(FIX, canvas),
                    FAKE_CURL_LOG=self.log)
@@ -155,7 +155,7 @@ class CanvasDiff(unittest.TestCase):
             env['FAKE_CURL_STATUS'] = status
         for k, v in fake.items():
             env['FAKE_CURL_' + k.upper()] = str(v)
-        return subprocess.run([sys.executable, SCRIPT] + list(args), cwd=self.proj, env=env,
+        return subprocess.run([sys.executable, script] + list(args), cwd=self.proj, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
     def snapshot(self):
@@ -297,7 +297,7 @@ class CanvasDiff(unittest.TestCase):
                 self.fail('%s in the script' % node.attr)
         self.assertEqual(names, {'datetime', 'glob', 'difflib', 'hashlib', 'json', 'os', 're', 'shutil',
                                  'subprocess', 'sys', 'tempfile', 'urllib.parse',
-                                 'canvas_settings'})  # the lib imports no network module either
+                                 'canvas_settings', 'slugify'})  # the libs import no network module either
 
     # --- refusals ---------------------------------------------------------------
 
@@ -450,6 +450,18 @@ class CanvasDiff(unittest.TestCase):
         self.assertIn('\\[click\\]', head)
         self.assertIn('&lt;b>', head)
         self.assertIn('`````diff', text)  # a fence longer than the longest run of backticks
+
+    def test_diff_starts_no_program_but_curl(self):
+        # Native Windows cannot start a script by its shebang, so the slug must come from the library (#262).
+        clone = os.path.join(self.tmp, 'clone')
+        for d in ('scripts', 'evidence', 'templates'):
+            shutil.copytree(os.path.join(ROOT, d), os.path.join(clone, d))
+        shutil.copy(os.path.join(ROOT, 'VERSION'), clone)
+        os.unlink(os.path.join(clone, 'scripts', 'idstack-slugify'))
+        self.snapshot()
+        r = self.run_tool('diff', 'proposal.json', script=os.path.join(clone, 'scripts', 'idstack-canvas-diff'))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('Report path: ' + REPORT, r.stdout)
 
     def test_white_space_only_difference_shows_a_diff(self):
         self.snapshot()

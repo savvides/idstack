@@ -164,7 +164,9 @@ flowchart LR
 | Iterative design | `/idstack:learning-objectives`, `/idstack:assessment-design`, `/idstack:storyboard`, `/idstack:quick-check` | Storyboard one module as the prototype. Show it to the subject matter expert. Paste each changed item into `/idstack:quick-check` |
 | Iterative development | `/idstack:course-builder`, the three review skills, `/idstack:course-export` | Build one module, review it, correct it, then build the next. The `/idstack:red-team` fix loop is one cycle |
 
-Each idstack skill can run again, and the manifest keeps your decisions between runs. That makes the cycles cheap. In a comparison of design students, the Dick and Carey group improved life and career skills more than the rapid prototyping group [Prototype-16] [T2]. A study that combined ADDIE and rapid prototyping for a blended course reported the combined design as reliable and valid [Prototype-4] [T4].
+Each idstack skill can run again, and the manifest keeps your decisions between runs. That makes the cycles cheap.
+
+The evidence for rapid prototyping is mixed. In a comparison of design students, the Dick and Carey group improved life and career skills more than the rapid prototyping group [Prototype-16] [T2]. A study that combined ADDIE and rapid prototyping for a blended course reported the combined design as reliable and valid [Prototype-4] [T4].
 
 ## Which framework do I use?
 

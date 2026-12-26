@@ -16,6 +16,10 @@
 - **An accessibility report has no guessed `Met` rows.** The WCAG sub-agent now gives a status for each criterion that it examined. The other criteria go in Limitations.
 - **A stopped export is marked as stopped.** `/idstack:course-export` used the normal finish command, so a failed export looked complete.
 - **Instructions in the skills agree with each other.** Examples: no text permits a direct edit of the manifest, except the repair in `/idstack:start`. The alignment questions come before the sub-agents start. The red-team sub-agents get the course inputs and the evidence list.
+- **The Chrome extension explains a Canvas request that fails (#261).** When Canvas redirects or the connection fails, the side panel tells you what occurred and what you can do. Before, it showed `Failed to fetch`.
+- **`scripts/idstack-canvas-diff` can make the report folder name on Windows (#262).** It started a bash script from Python, which Windows cannot do. It now uses `scripts/lib/slugify.py`.
+- **`scripts/idstack-status --context` and `scripts/idstack-learnings search` give the same learnings (#263).** The two now use `scripts/lib/learnings.py`. A line that is not a JSON object is not a learning. A byte that is not UTF-8 no longer makes `search` skip the full file.
+- **Small text and border corrections (#264).** `docs/frameworks.md` says that the evidence for rapid prototyping is mixed. The border of a button on idstack.org and in the Chrome extension is clearly darker when you point at it.
 
 ## v3.12.0.0 (2026-12-21)
 

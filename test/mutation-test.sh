@@ -830,8 +830,8 @@ expect_fail "service worker trusts content-script senders" "$WORK/r/test/test-ex
 # 28b. the course origin may carry a path or query again -> test-extension must fail.
 fresh
 mutate extension/background/canvas-crawler.js <<'PY'
-old = "    parsed.origin !== origin ||\n    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
-new = "    parsed.username !== '' ||\n    parsed.password !== '' ||\n    typeof courseId !== 'string' ||"
+old = "    parsed.origin !== origin ||\n    typeof courseId !== 'string' ||"
+new = "    typeof courseId !== 'string' ||"
 PY
 expect_fail "course origin smuggles a path" "$WORK/r/test/test-extension.sh"
 
@@ -1854,9 +1854,9 @@ p = sys.argv[1]; s = open(p, encoding='utf-8').read()
 old = 'GLOBAL = os.environ["GLOBAL"]'
 assert s.count(old) == 1, 'anchor count %d' % s.count(old)
 s = s.replace(old, "GLOBAL = '$GLOBAL'", 1)
-old = "python3 - \"$@\" <<'PY'"
+old = "python3 -B - \"$@\" <<'PY'"
 assert s.count(old) == 1, 'heredoc anchor count %d' % s.count(old)
-s = s.replace(old, 'python3 - "$@" <<PY', 1)
+s = s.replace(old, 'python3 -B - "$@" <<PY', 1)
 open(p, 'w', encoding='utf-8').write(s)
 PY
 expect_fail "learnings promote splices \$HOME into its python source" "$WORK/r/test/integration-test.sh"
@@ -2623,6 +2623,27 @@ suite_mutation "verify-references ignores a retraction" \
 suite_mutation "citation tiers in docs/*.md are not checked" \
   test/check-citation-tiers.py '    paths += glob.glob(os.path.join(root, "docs", "*.md"))
 ' '' test-citation-tiers.py
+
+# 84a-84c. The course crawl sends the user's Canvas cookies, so it must stay on the course (#253, #261).
+# 84a. A Canvas request follows a redirect again.
+suite_mutation "canvas crawler follows a redirect" \
+  extension/background/canvas-crawler.js "{ credentials: 'include', redirect: 'error' }" "{ credentials: 'include' }" test-extension.sh
+# 84b. A next-page link can name a different course or endpoint again.
+suite_mutation "canvas crawler follows a next-page link out of the course" \
+  extension/background/canvas-crawler.js "    parsed.password !== '' ||
+    parsed.pathname !== expectedPath" "    parsed.password !== ''" test-extension.sh
+# 84c. The side panel shows Chrome's raw "Failed to fetch" for a blocked redirect again.
+suite_mutation "canvas crawler shows the raw fetch error" \
+  extension/background/canvas-crawler.js "  } catch (cause) {" "  } catch (cause) {
+    throw cause;" test-extension.sh
+# 84d. The Canvas dry run starts the bash script idstack-slugify again, which native Windows cannot do (#262).
+suite_mutation "idstack-canvas-diff starts idstack-slugify" \
+  scripts/idstack-canvas-diff "slug_from_manifest(), REPORT_NAME" "subprocess.run([os.path.join(HERE, 'idstack-slugify'), '--from-manifest'], stdout=subprocess.PIPE, universal_newlines=True).stdout.strip(), REPORT_NAME" test-canvas-diff.py
+# 84e. A learnings line that is not an object shows as a learning again (#263).
+suite_mutation "a learnings line that is not an object is a learning" \
+  scripts/lib/learnings.py "        if not isinstance(record, dict):
+            continue
+" "" test-status.sh
 
 echo ""
 if [ "$ANCHORS_ONLY" = 1 ]; then

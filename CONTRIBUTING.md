@@ -86,7 +86,8 @@ Logic used by more than one script — or worth a unit test — belongs in `scri
 - `scripts/lib/plugin-status.sh` — parses `claude plugin list` down to idstack's own entry
 - `scripts/lib/manifest_lock.py` — the `.manifest.lock` lock. Imported by `scripts/idstack-manifest-merge` and `scripts/idstack-migrate`, so both hold the same lock from read to write
 - `scripts/lib/canvas_settings.py` — non-executing parser, validator, and writer for `.idstack/canvas.env`. Imported by `scripts/idstack-canvas-api` and `scripts/idstack-canvas-diff`
-- `scripts/lib/slugify.py` — the course-slug rule and the manifest project-name lookup. Imported by `scripts/idstack-slugify` and `scripts/idstack-status`
+- `scripts/lib/slugify.py` — the course-slug rule and the manifest project-name lookup. Imported by `scripts/idstack-slugify`, `scripts/idstack-status` and `scripts/idstack-canvas-diff`
+- `scripts/lib/learnings.py` — reads and selects learnings records. Imported by `scripts/idstack-learnings` (`search`) and `scripts/idstack-status`, so `--context` shows what `search` shows
 - `scripts/lib/citations.py` — parses `[Code-N] [Tn]` citations, the tiers in `evidence/references.md` and its full entries. Imported by `scripts/idstack-report-section`, `test/check-citation-tiers.py`, `test/check-references.py` and `test/verify-references.py`
 - `scripts/lib/ste_check.py` — the ASD-STE100 checker: word list, Markdown/HTML/text parsers, `check_text`. Imported by `scripts/idstack-ste-check` and `scripts/idstack-report-section`
 
